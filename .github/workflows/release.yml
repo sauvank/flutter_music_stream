@@ -14,7 +14,7 @@ on:
         required: true
       track:
         description: Play track (internal, alpha, beta, production)
-        default: internal
+        default: production
         required: true
 
 permissions:
@@ -169,7 +169,7 @@ jobs:
           serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
           packageName: com.sauvank.musicstream
           releaseFiles: app-release.aab
-          tracks: ${{ inputs.track || 'internal' }}
+          tracks: ${{ inputs.track || 'production' }}
           status: completed
 
   github-release:

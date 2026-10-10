@@ -72,6 +72,7 @@ MusicStream est un lecteur Flutter local-first pour Android/iOS. Les fichiers im
 - Ne jamais commiter le JSON serveur privé ni aucun secret, chemin personnel ou adresse privée réelle.
 - `server_profiles.private.json` et `*.private.md` restent ignorés localement.
 - Avant livraison : `flutter analyze`, `flutter test`, puis commit conventionnel et publication patch via le script du projet.
+- Chaque tag publie directement en **production** sur Google Play (`release.yml`, piste par défaut ; `workflow_dispatch` permet une autre piste). Pas de filet de test fermé : un bug part chez tous les utilisateurs.
 
 ## Validation restante
 
