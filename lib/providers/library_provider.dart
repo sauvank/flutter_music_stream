@@ -816,7 +816,8 @@ class LibraryProvider extends ChangeNotifier {
         _journal.observe(state.favoriteAt!);
       }
       if (state.positionAt != null) {
-        _journal.positionTimes[track.id] = state.positionAt!;
+        // Observing a bookmark is not accepting it. Keep the local timestamp
+        // paired with the local position until the user chooses to resume.
         _journal.observe(state.positionAt!);
       }
       if (state.lastPlayedAt != null) _journal.observe(state.lastPlayedAt!);

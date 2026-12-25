@@ -196,7 +196,9 @@ class SyncProvider extends ChangeNotifier {
       final remoteMs = state?.positionMs;
       if (remoteAt == null || remoteMs == null) return null;
       final localAt = _library.positionTime(track.id);
-      if (localAt != null && !remoteAt.isAfter(localAt)) return null;
+      // Older versions copied the remote timestamp without its position.
+      // Equal timestamps with different positions must remain recoverable.
+      if (localAt != null && remoteAt.isBefore(localAt)) return null;
       if ((remoteMs - track.lastPositionMs).abs() < 15000) return null;
       return PositionProposal(
         remoteMs: remoteMs,
@@ -239,7 +241,15 @@ class SyncProvider extends ChangeNotifier {
     if (_servers != null) {
       payload = SyncPayload.merge(payload, await _servers.syncSnapshot());
     }
-    return jsonEncode(payload.toJson());
+    return jsonEncode({
+      'payload': payload.toJson(),
+      // A newly imported file has no favorite or listening state yet, but
+      // may need to recover those fields from a previously synced account.
+      'availableTracks': [
+        for (final track in _library.allTracks)
+          if (track.source != MusicSource.deviceMedia) track.id,
+      ],
+    });
   }
 
   /// Quiet sync: leaving the app, pausing or a local change is the moment
@@ -397,6 +407,15 @@ class SyncProvider extends ChangeNotifier {
     SyncPayload local,
   ) {
     final changes = <SyncHistoryChange>[];
+    // A bookmark from elsewhere stays pending until the book is opened here;
+    // report it once instead of on every sync.
+    final reported = {
+      for (final entry in remote.history)
+        if (entry.id.startsWith('${_library.syncDeviceId}-'))
+          for (final change in entry.changes)
+            if (change.kind == SyncHistoryChangeKind.positionDownloaded)
+              '${change.label}|${change.positionMs}',
+    };
     var favorites = 0;
     var plays = 0;
     for (final id in {...remote.tracks.keys, ...local.tracks.keys}) {
@@ -417,11 +436,15 @@ class SyncProvider extends ChangeNotifier {
           localAt != null && (remoteAt == null || localAt.isAfter(remoteAt));
       final source = localIsNewer ? localTrack : remoteTrack;
       if (source.positionMs == null) continue;
+      final label = _library.trackById(id)?.title ?? id;
+      if (!localIsNewer && reported.contains('$label|${source.positionMs}')) {
+        continue;
+      }
       changes.add(SyncHistoryChange(
         kind: localIsNewer
             ? SyncHistoryChangeKind.positionUploaded
             : SyncHistoryChangeKind.positionDownloaded,
-        label: _library.trackById(id)?.title ?? id,
+        label: label,
         positionMs: source.positionMs,
       ));
     }

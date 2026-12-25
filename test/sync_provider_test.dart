@@ -100,6 +100,88 @@ void main() {
     await phoneSync;
   });
 
+  test('reinstallation restores favorites and still offers the saved bookmark',
+      () async {
+    final server = _MemoryRemote();
+    final original = await _Device.create(server);
+    await original.library.toggleFavorite('shared');
+    await original.library.savePosition('shared', const Duration(hours: 1));
+    await original.sync.enable('correct horse battery');
+
+    final restored = await _Device.create(server);
+    await restored.sync.enable('correct horse battery');
+    await restored.sync.syncNow();
+    expect(restored.library.allTracks.single.favorite, isTrue);
+    expect(restored.library.positionTime('shared'), isNull);
+    final proposal = await restored.sync.positionProposal(
+      restored.library.allTracks.single,
+    );
+    expect(proposal?.remoteMs, const Duration(hours: 1).inMilliseconds);
+    await restored.sync.adoptRemotePosition('shared', proposal!);
+    expect(restored.library.allTracks.single.lastPositionMs,
+        const Duration(hours: 1).inMilliseconds);
+    expect(await restored.sync.positionProposal(restored.library.allTracks.single),
+        isNull);
+  });
+
+  test('a bookmark stamped as received by older versions can still be recovered',
+      () async {
+    final server = _MemoryRemote();
+    final original = await _Device.create(server);
+    await original.library.savePosition('shared', const Duration(hours: 1));
+    await original.sync.enable('correct horse battery');
+    final restored = await _Device.create(server);
+    await restored.sync.enable('correct horse battery');
+    // Older applySync copied the remote timestamp while keeping local 0:00.
+    await restored.library.adoptSyncedPosition(
+        'shared', 0, original.library.positionTime('shared')!);
+    final proposal = await restored.sync.positionProposal(
+        restored.library.allTracks.single);
+    expect(proposal?.remoteMs, const Duration(hours: 1).inMilliseconds);
+  });
+
+  test('files imported after account restore trigger automatic favorite restore',
+      () async {
+    final server = _MemoryRemote();
+    final original = await _Device.create(server);
+    await original.library.toggleFavorite('shared');
+    await original.sync.enable('correct horse battery');
+    final storage = _MemoryLibraryService();
+    final track = storage.saved.single;
+    storage.saved = [];
+    final restored = await _Device.create(server, libraryService: storage);
+    addTearDown(restored.sync.dispose);
+    await restored.sync.enable('correct horse battery');
+    restored.sync.startAutoSync();
+    storage.downloaded = track;
+    await restored.library.importDownloadedFile(
+        sourcePath: '/media/music/shared.m4b', originalName: 'shared.m4b');
+    final deadline = DateTime.now().add(const Duration(seconds: 6));
+    while (!restored.library.allTracks.single.favorite &&
+        DateTime.now().isBefore(deadline)) {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
+    expect(restored.library.allTracks.single.favorite, isTrue);
+  });
+
+  test('a pending bookmark is reported once, not uploaded on every sync',
+      () async {
+    final server = _MemoryRemote();
+    final original = await _Device.create(server);
+    await original.library.savePosition('shared', const Duration(hours: 1));
+    await original.sync.enable('correct horse battery');
+    final other = await _Device.create(server);
+    await other.sync.enable('correct horse battery');
+    final revision = server.revision;
+    final entries = other.sync.history.length;
+
+    await other.sync.syncNow();
+    await other.sync.syncNow();
+
+    expect(server.revision, revision);
+    expect(other.sync.history, hasLength(entries));
+  });
+
   test('a wrong passphrase cannot join an existing account', () async {
     final server = _MemoryRemote();
     final a = await _Device.create(server);
@@ -166,10 +248,11 @@ class _Device {
   final _FakeAccount account;
   final _MemorySyncService service;
 
-  static Future<_Device> create(_MemoryRemote remote) async {
+  static Future<_Device> create(_MemoryRemote remote,
+      {_MemoryLibraryService? libraryService}) async {
     // Each device keeps its own preferences; the test switches between them.
     final library = LibraryProvider(
-      _MemoryLibraryService(),
+      libraryService ?? _MemoryLibraryService(),
       _MemoryPlaylistService(),
       journal: _MemoryJournal(),
     );
@@ -294,6 +377,15 @@ class _MemorySyncService extends SyncService {
 }
 
 class _MemoryLibraryService extends LibraryService {
+  MusicTrack? downloaded;
+
+  @override
+  Future<MusicTrack> importDownloadedFile({
+    required String sourcePath,
+    required String originalName,
+    String? sourceUri,
+  }) async => downloaded!;
+
   List<MusicTrack> saved = [
     MusicTrack(
       id: 'shared',
