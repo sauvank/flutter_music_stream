@@ -42,6 +42,9 @@ class ServerProvider extends ChangeNotifier {
   final Map<Uri, Future<List<RemoteAudioEntry>>> _folderFiles = {};
   Future<void> _folderScanChain = Future.value();
 
+  /// Identifies the latest folder request; answers to older ones are dropped.
+  int _openRequest = 0;
+
   bool get canGoBack => _history.isNotEmpty;
 
   /// Folders from the server root to the current one.
@@ -318,7 +321,9 @@ class ServerProvider extends ChangeNotifier {
   Future<void> connect(ServerProfile profile) async {
     _folderFiles.clear();
     selected = profile;
-    _password = await _profilesService.readPassword(profile.id);
+    final password = await _profilesService.readPassword(profile.id);
+    if (!identical(selected, profile)) return;
+    _password = password;
     _history.clear();
     await _open(_normalizedRoot(profile.baseUrl));
   }
@@ -335,6 +340,8 @@ class ServerProvider extends ChangeNotifier {
   }
 
   void disconnect() {
+    _openRequest++;
+    loading = false;
     _folderFiles.clear();
     selected = null;
     currentUri = null;
@@ -348,20 +355,25 @@ class ServerProvider extends ChangeNotifier {
   Future<void> _open(Uri uri) async {
     final profile = selected;
     if (profile == null) return;
+    final request = ++_openRequest;
     loading = true;
     error = null;
     currentUri = uri;
+    entries.clear();
     notifyListeners();
     try {
-      entries
-        ..clear()
-        ..addAll(await remoteService.list(profile, uri, _password));
+      final listed = await remoteService.list(profile, uri, _password);
+      if (request != _openRequest) return;
+      entries.addAll(listed);
     } catch (exception) {
+      if (request != _openRequest) return;
       error = 'Connexion impossible. Vérifiez l’adresse et les identifiants.';
       debugPrint('Server listing failed: ${exception.runtimeType}');
     } finally {
-      loading = false;
-      notifyListeners();
+      if (request == _openRequest) {
+        loading = false;
+        notifyListeners();
+      }
     }
   }
 

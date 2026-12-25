@@ -119,10 +119,30 @@ void main() {
     expect(provider.breadcrumbs, hasLength(1));
     expect(provider.canGoBack, isFalse);
   });
+
+  test('going back while a folder loads never mixes both listings', () async {
+    final remote = _FolderRemoteService()..slowPath = '/music/sub/';
+    final provider = ServerProvider(_MemoryServerProfileService(), remote);
+    await provider.connect(const ServerProfile(
+      id: 'server',
+      name: 'Serveur',
+      baseUrl: 'https://192.168.1.100/music/',
+      type: ServerType.webdav,
+      username: 'user',
+    ));
+
+    final opening = provider.openDirectory(provider.entries.single);
+    await Future.wait([opening, provider.goBack()]);
+
+    expect(provider.currentUri?.path, '/music/');
+    expect(provider.entries.map((entry) => entry.uri.path), ['/music/sub/']);
+    expect(provider.loading, isFalse);
+  });
 }
 
 class _FolderRemoteService extends RemoteServerService {
   final List<Uri> listed = [];
+  String? slowPath;
 
   @override
   Future<List<RemoteAudioEntry>> list(
@@ -131,6 +151,9 @@ class _FolderRemoteService extends RemoteServerService {
     String password,
   ) async {
     listed.add(uri);
+    if (uri.path == slowPath) {
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+    }
     return [
       RemoteAudioEntry(
         name: 'sub',
