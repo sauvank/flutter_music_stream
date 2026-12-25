@@ -2,6 +2,8 @@
 
 ## Modifications récentes
 
+- Lecture : toucher une musique la lance depuis le début. Elle reprenait à sa dernière position, parfois à deux secondes de la fin, et le morceau suivant de la liste démarrait à sa place. Les livres audio gardent leur signet.
+
 - Publication Play : la CI envoie désormais chaque version directement en production (avant : tests internes). Déclaration FGS `dataSync` remplie dans la Play Console.
 
 - Téléchargements en arrière-plan : ils s’arrêtaient au bout de quelques minutes (service de premier plan WorkManager perdu entre deux fichiers, puis réseau coupé par Android). Un service `dataSync` propre à l’app tient le premier plan pendant tout le lot ; validé sur émulateur Android 17 avec 10 min en arrière-plan sans erreur. Les tâches restées « actives » après « Tout annuler » sont désormais soldées.

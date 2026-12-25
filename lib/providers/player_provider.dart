@@ -412,7 +412,11 @@ class PlayerProvider extends ChangeNotifier {
     await _player.setAudioSources(
       sources,
       initialIndex: startIndex < 0 ? 0 : startIndex,
-      initialPosition: Duration(milliseconds: track.lastPositionMs),
+      // Only audiobooks resume. A song reopened at its saved position could
+      // start seconds before its end and give way to the next track.
+      initialPosition: track.isAudiobook
+          ? Duration(milliseconds: track.lastPositionMs)
+          : Duration.zero,
       preload: true,
     );
     _current = track;

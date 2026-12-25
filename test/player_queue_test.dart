@@ -102,6 +102,24 @@ void main() {
     player.dispose();
   });
 
+  test('tapping a song starts it from the beginning, not its last position',
+      () async {
+    final audioPlayer = _FakeAudioPlayer();
+    final player = PlayerProvider(
+      audioPlayer: audioPlayer,
+      fadeDuration: Duration.zero,
+    );
+    final song = _track('1').copyWith(
+      lastPositionMs: const Duration(minutes: 2, seconds: 58).inMilliseconds,
+    );
+
+    await player.playTrack(song, [song, _track('2')]);
+
+    expect(player.current?.id, '1');
+    expect(audioPlayer.currentPosition, Duration.zero);
+    player.dispose();
+  });
+
   test('opening a completed audiobook starts it over', () async {
     final audioPlayer = _FakeAudioPlayer();
     final player = PlayerProvider(
