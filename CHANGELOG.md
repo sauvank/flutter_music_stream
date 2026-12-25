@@ -2,6 +2,14 @@
 
 ## Modifications récentes
 
+- Correctifs après relecture du lecteur, de la synchro et des serveurs :
+  - un dossier serveur contenant un livre audio déjà téléchargé reprend à son signet au lieu de l’écraser ;
+  - synchro : favoris et signets récupérés après une réinstallation ; un signet en attente ou un morceau absent de l’appareil ne provoque plus un envoi et une ligne d’historique à chaque passage ;
+  - volume conservé en choisissant un titre dans « À suivre » ; deux appuis rapides sur « suivant » sautent deux morceaux ;
+  - un livre ou un chapitre écouté jusqu’au bout est enregistré comme terminé ;
+  - un fichier serveur identique à un morceau déjà présent est marqué comme téléchargé ;
+  - « retour » pendant le chargement d’un dossier serveur ne mélange plus les deux listes.
+
 - Lecture : toucher une musique la lance depuis le début. Elle reprenait à sa dernière position, parfois à deux secondes de la fin, et le morceau suivant de la liste démarrait à sa place. Les livres audio gardent leur signet.
 
 - Publication Play : la CI envoie désormais chaque version directement en production (avant : tests internes). Déclaration FGS `dataSync` remplie dans la Play Console.
