@@ -151,6 +151,24 @@ void main() {
     player.dispose();
   });
 
+  test('two quick presses on next skip two tracks', () async {
+    final audioPlayer = _FakeAudioPlayer();
+    final player = PlayerProvider(
+      audioPlayer: audioPlayer,
+      fadeDuration: const Duration(milliseconds: 200),
+    );
+    final tracks = [_track('1'), _track('2'), _track('3')];
+    await player.playTrack(tracks.first, tracks);
+
+    final first = player.next();
+    await Future<void>.delayed(const Duration(milliseconds: 60));
+    await Future.wait([first, player.next()]);
+
+    expect(audioPlayer.index, 2);
+    expect(audioPlayer.currentVolume, 1);
+    player.dispose();
+  });
+
   test('opening a completed audiobook starts it over', () async {
     final audioPlayer = _FakeAudioPlayer();
     final player = PlayerProvider(
@@ -607,6 +625,9 @@ class _FakeAudioPlayer extends AudioPlayer {
   Future<void> setVolume(double volume) async {
     currentVolume = volume;
   }
+
+  @override
+  Future<void> seekToNext() async => advance();
 
   /// Moves to the next source the way playback does at the end of a track.
   void advance() {

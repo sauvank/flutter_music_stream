@@ -168,6 +168,7 @@ class PlayerProvider extends ChangeNotifier {
   Duration _fadeDuration;
   double _volume;
   int _fadeOperation = 0;
+  int _changeRequest = 0;
   DateTime _lastPersistedAt = DateTime.fromMillisecondsSinceEpoch(0);
   String? _listeningTrackId;
   Duration? _lastObservedPosition;
@@ -687,9 +688,15 @@ class PlayerProvider extends ChangeNotifier {
   }
 
   Future<void> _changeTrack(Future<void> Function() change) async {
+    final request = ++_changeRequest;
     await _applyPendingRestore();
     final wasPlaying = _player.playing;
-    if (wasPlaying && !await _fadeTo(0)) return;
+    if (wasPlaying && !await _fadeTo(0)) {
+      // A second quick press took over the fade: both skips count, and the
+      // later one restores the volume.
+      if (request != _changeRequest) await change();
+      return;
+    }
     await change();
     if (wasPlaying) await _fadeTo(_volume);
   }
