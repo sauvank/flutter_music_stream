@@ -373,20 +373,26 @@ class PlayerProvider extends ChangeNotifier {
     }
   }
 
+  /// Where [track] starts when opened. Only audiobooks resume: a song
+  /// reopened at its saved position could start seconds before its end and
+  /// give way to the next track.
+  static Duration _openingPosition(MusicTrack track) {
+    if (!track.isAudiobook) return Duration.zero;
+    final total = track.durationMs;
+    // Only a genuinely completed book starts over. Treating the last
+    // 30 seconds as finished made a tap in the audiobook list discard a
+    // valid bookmark, unlike resuming from the mini player.
+    if (total != null && total > 1000 && track.lastPositionMs >= total - 1000) {
+      return Duration.zero;
+    }
+    return Duration(milliseconds: track.lastPositionMs);
+  }
+
   Future<void> playTrack(MusicTrack track, List<MusicTrack> library) async {
     _pendingRestore = null;
     // An audiobook never runs on into music, only into the next chapters of
     // the same book (same album and author) when they are queued with it.
     if (track.isAudiobook) {
-      final total = track.durationMs;
-      // Only a genuinely completed book starts over. Treating the last
-      // 30 seconds as finished made a tap in the audiobook list discard a
-      // valid bookmark, unlike resuming from the mini player.
-      if (total != null &&
-          total > 1000 &&
-          track.lastPositionMs >= total - 1000) {
-        track = track.copyWith(lastPositionMs: 0);
-      }
       final start = track;
       library = track.album == MusicTrack.unknownAlbum
           ? [track]
@@ -412,11 +418,7 @@ class PlayerProvider extends ChangeNotifier {
     await _player.setAudioSources(
       sources,
       initialIndex: startIndex < 0 ? 0 : startIndex,
-      // Only audiobooks resume. A song reopened at its saved position could
-      // start seconds before its end and give way to the next track.
-      initialPosition: track.isAudiobook
-          ? Duration(milliseconds: track.lastPositionMs)
-          : Duration.zero,
+      initialPosition: _openingPosition(track),
       preload: true,
     );
     _current = track;
@@ -497,6 +499,7 @@ class PlayerProvider extends ChangeNotifier {
           ),
       ],
       initialIndex: index,
+      initialPosition: _openingPosition(_queue[index]),
     );
     await _playWithFade();
   }

@@ -120,6 +120,22 @@ void main() {
     player.dispose();
   });
 
+  test('a server folder resumes an audiobook already downloaded', () async {
+    final audioPlayer = _FakeAudioPlayer();
+    final player = PlayerProvider(
+      audioPlayer: audioPlayer,
+      fadeDuration: Duration.zero,
+    );
+    final book = _audiobook(position: const Duration(minutes: 20));
+
+    await player.playRemoteQueue([book, _track('1')]);
+    expect(audioPlayer.currentPosition, const Duration(minutes: 20));
+
+    await player.playRemoteQueue([book, _track('1')], startIndex: 1);
+    expect(audioPlayer.currentPosition, Duration.zero);
+    player.dispose();
+  });
+
   test('opening a completed audiobook starts it over', () async {
     final audioPlayer = _FakeAudioPlayer();
     final player = PlayerProvider(
