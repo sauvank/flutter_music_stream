@@ -169,6 +169,40 @@ void main() {
     player.dispose();
   });
 
+  test('a book or chapter heard to the end is saved as finished', () async {
+    final saved = <String, Duration>{};
+    final audioPlayer = _FakeAudioPlayer()
+      ..currentDuration = const Duration(hours: 1);
+    final player = PlayerProvider(
+      audioPlayer: audioPlayer,
+      fadeDuration: Duration.zero,
+      onPositionChanged: (id, position) async => saved[id] = position,
+    );
+    MusicTrack chapter(String id) => MusicTrack(
+          id: id,
+          title: id,
+          album: 'Livre',
+          genre: 'Audiobook',
+          uri: 'file:///books/$id.mp3',
+          durationMs: const Duration(hours: 1).inMilliseconds,
+          addedAt: DateTime.utc(2026),
+        );
+    final chapters = [chapter('c1'), chapter('c2')];
+    await player.playTrack(chapters.first, chapters);
+
+    audioPlayer.emitPosition(const Duration(minutes: 59, seconds: 58));
+    await Future<void>.delayed(Duration.zero);
+    audioPlayer.advance();
+    await Future<void>.delayed(Duration.zero);
+    expect(player.current?.id, 'c2');
+    expect(saved['c1'], const Duration(hours: 1));
+
+    audioPlayer.complete();
+    await Future<void>.delayed(Duration.zero);
+    expect(saved['c2'], const Duration(hours: 1));
+    player.dispose();
+  });
+
   test('opening a completed audiobook starts it over', () async {
     final audioPlayer = _FakeAudioPlayer();
     final player = PlayerProvider(
@@ -633,6 +667,10 @@ class _FakeAudioPlayer extends AudioPlayer {
   void advance() {
     index = index! + 1;
     _currentIndex.add(index);
+  }
+
+  void complete() {
+    _playerState.add(PlayerState(true, ProcessingState.completed));
   }
 
   void emitPosition(Duration position) {

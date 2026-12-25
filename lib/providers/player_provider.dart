@@ -43,7 +43,10 @@ class PlayerProvider extends ChangeNotifier {
         unawaited(_applyPendingRestore());
       }
       final track = _current;
-      if (paused && track != null && track.isAudiobook) {
+      final completed = state.processingState == ProcessingState.completed;
+      if (track != null && track.isAudiobook && completed) {
+        _saveFinished(track);
+      } else if (paused && track != null && track.isAudiobook) {
         _lastPersistedAt = DateTime.now();
         unawaited(onPositionChanged?.call(track.id, _player.position));
       }
@@ -57,10 +60,12 @@ class PlayerProvider extends ChangeNotifier {
       if (duration != null &&
           position >= duration - const Duration(seconds: 3)) {
         _reachedTrackEnd = true;
+        _endedDuration = duration;
       }
       final now = DateTime.now();
       if (track != null &&
           _player.playing &&
+          _player.processingState != ProcessingState.completed &&
           now.difference(_lastPersistedAt) >= const Duration(seconds: 5)) {
         _lastPersistedAt = now;
         unawaited(onPositionChanged?.call(track.id, position));
@@ -86,8 +91,17 @@ class PlayerProvider extends ChangeNotifier {
         _cancelSleepTimer();
         unawaited(_player.pause().then((_) => _player.seek(Duration.zero)));
       }
+      final previous = _current;
+      final ended = _reachedTrackEnd;
       _reachedTrackEnd = false;
       _current = index != null && index < _queue.length ? _queue[index] : null;
+      // A chapter that ran into the next one is finished too.
+      if (ended &&
+          previous != null &&
+          previous.isAudiobook &&
+          previous.id != _current?.id) {
+        _saveFinished(previous);
+      }
       _applySpeed();
       _resetListeningSession(_current);
       _announceTrack();
@@ -95,6 +109,17 @@ class PlayerProvider extends ChangeNotifier {
       final track = _current;
       if (track != null && _player.playing) unawaited(_guardFormat(track));
     }));
+  }
+
+  /// Bookmarks [track] at its very end: the periodic save can be up to five
+  /// seconds behind, which left finished books in progress. The tagged length
+  /// may exceed the decoded one, so the longer of the two is kept.
+  void _saveFinished(MusicTrack track) {
+    final tagged = Duration(milliseconds: track.durationMs ?? 0);
+    final end = _endedDuration > tagged ? _endedDuration : tagged;
+    if (end == Duration.zero) return;
+    _lastPersistedAt = DateTime.now();
+    unawaited(onPositionChanged?.call(track.id, end));
   }
 
   static bool _isFlac(MusicTrack track) =>
@@ -177,6 +202,7 @@ class PlayerProvider extends ChangeNotifier {
   String? _lastAnnouncedTrackId;
   bool _isDisposed = false;
   bool _reachedTrackEnd = false;
+  Duration _endedDuration = Duration.zero;
   bool _wasPlaying = false;
   Timer? _sleepTimer;
   DateTime? _sleepAt;
