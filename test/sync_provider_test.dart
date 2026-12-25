@@ -182,6 +182,26 @@ void main() {
     expect(other.sync.history, hasLength(entries));
   });
 
+  test('a device missing a synced track does not upload on every sync',
+      () async {
+    final server = _MemoryRemote();
+    final original = await _Device.create(server);
+    await original.library.toggleFavorite('shared');
+    await original.sync.enable('correct horse battery');
+    final empty = await _Device.create(server,
+        libraryService: _MemoryLibraryService()..saved = []);
+    await empty.sync.enable('correct horse battery');
+    final revision = server.revision;
+
+    await empty.sync.syncNow();
+    await empty.sync.syncNow();
+
+    expect(server.revision, revision);
+    // The missing track's state is still there for the other devices.
+    await original.sync.syncNow();
+    expect(original.library.allTracks.single.favorite, isTrue);
+  });
+
   test('a wrong passphrase cannot join an existing account', () async {
     final server = _MemoryRemote();
     final a = await _Device.create(server);

@@ -418,7 +418,14 @@ class SyncProvider extends ChangeNotifier {
     };
     var favorites = 0;
     var plays = 0;
+    // Tracks this device lacks stay in the shared file untouched: they are
+    // not a change, and reporting them would upload on every sync.
+    final known = {
+      for (final track in _library.allTracks)
+        if (track.source != MusicSource.deviceMedia) track.id,
+    };
     for (final id in {...remote.tracks.keys, ...local.tracks.keys}) {
+      if (!known.contains(id)) continue;
       final remoteTrack = remote.tracks[id] ?? const SyncTrackState();
       final localTrack = local.tracks[id] ?? const SyncTrackState();
       if (remoteTrack.favorite != localTrack.favorite ||
