@@ -136,6 +136,21 @@ void main() {
     player.dispose();
   });
 
+  test('choosing a queued track keeps the application volume', () async {
+    final audioPlayer = _FakeAudioPlayer();
+    final player = PlayerProvider(
+      audioPlayer: audioPlayer,
+      fadeDuration: Duration.zero,
+      volume: .3,
+    );
+    await player.playTrack(_track('1'), [_track('1'), _track('2')]);
+
+    await player.playAt(1);
+
+    expect(audioPlayer.currentVolume, .3);
+    player.dispose();
+  });
+
   test('opening a completed audiobook starts it over', () async {
     final audioPlayer = _FakeAudioPlayer();
     final player = PlayerProvider(

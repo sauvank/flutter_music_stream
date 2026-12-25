@@ -514,7 +514,7 @@ class PlayerProvider extends ChangeNotifier {
     _announceTrack();
     notifyListeners();
     if (wasPlaying) {
-      await _fadeTo(1);
+      await _fadeTo(_volume);
     } else {
       await _playWithFade();
     }
