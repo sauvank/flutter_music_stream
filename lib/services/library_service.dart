@@ -32,6 +32,7 @@ class LibraryService {
   static const _recentSearchesKey = 'recent_searches_v1';
   static const _deviceMediaKey = 'device_media_enabled_v1';
   static const _hiddenDeviceMediaKey = 'device_media_hidden_v1';
+  static const _sourceAliasesKey = 'download_source_aliases_v1';
   static const supportedExtensions = <String>[
     'mp3',
     'm4a',
@@ -168,6 +169,24 @@ class LibraryService {
   Future<void> saveHiddenDeviceUris(Set<String> uris) async =>
       (await SharedPreferences.getInstance())
           .setStringList(_hiddenDeviceMediaKey, uris.toList()..sort());
+
+  /// Server files whose content is already in the library under another
+  /// source, as url to track id.
+  Future<Map<String, String>> loadSourceAliases() async {
+    final value =
+        (await SharedPreferences.getInstance()).getString(_sourceAliasesKey);
+    if (value == null) return {};
+    try {
+      return (jsonDecode(value) as Map).cast<String, Object?>().map(
+          (url, id) => MapEntry(url, id! as String));
+    } catch (_) {
+      return {};
+    }
+  }
+
+  Future<void> saveSourceAliases(Map<String, String> aliases) async =>
+      (await SharedPreferences.getInstance())
+          .setString(_sourceAliasesKey, jsonEncode(aliases));
 
   /// Builds a track for a file left in shared storage. Its id derives from
   /// the path, since hashing every file's content would make scans slow.

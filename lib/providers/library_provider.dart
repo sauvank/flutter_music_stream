@@ -35,6 +35,7 @@ class LibraryProvider extends ChangeNotifier {
   final List<MusicPlaylist> _playlists = [];
   Set<String> _downloadedSourceUris = const {};
   Set<String> _hiddenDeviceUris = {};
+  Map<String, String> _sourceAliases = {};
   bool isImporting = false;
   bool isDeleting = false;
   String query = '';
@@ -212,6 +213,7 @@ class LibraryProvider extends ChangeNotifier {
       ..addAll(playlists);
     deviceMediaEnabled = await _service.loadDeviceMediaEnabled();
     _hiddenDeviceUris = await _service.loadHiddenDeviceUris();
+    _sourceAliases = await _service.loadSourceAliases();
     await _journal.load();
     _refreshDownloadedSourceUris();
     notifyListeners();
@@ -396,16 +398,35 @@ class LibraryProvider extends ChangeNotifier {
   }
 
   void _refreshDownloadedSourceUris() {
-    _downloadedSourceUris = Set.unmodifiable(_tracks
-        .where((track) => track.source == MusicSource.serverDownload)
-        .map((track) => track.sourceUri)
-        .nonNulls);
+    final byId = _byId;
+    _downloadedSourceUris = Set.unmodifiable({
+      ..._tracks
+          .where((track) => track.source == MusicSource.serverDownload)
+          .map((track) => track.sourceUri)
+          .nonNulls,
+      for (final alias in _sourceAliases.entries)
+        if (byId.containsKey(alias.value)) alias.key,
+    });
+  }
+
+  /// Remembers that the file at [sourceUri] is the known track [id], so a
+  /// second copy of the same content still counts as downloaded.
+  Future<void> _rememberSourceAlias(String? sourceUri, String id) async {
+    if (sourceUri == null || _downloadedSourceUris.contains(sourceUri)) return;
+    _sourceAliases[sourceUri] = id;
+    final byId = _byId;
+    _sourceAliases.removeWhere((_, trackId) => !byId.containsKey(trackId));
+    _refreshDownloadedSourceUris();
+    await _service.saveSourceAliases(_sourceAliases);
+    notifyListeners();
   }
 
   bool? isFavorite(String id) => _byId[id]?.favorite;
 
   /// The imported copy of a server file, used to play it offline.
   MusicTrack? trackForSourceUri(String sourceUri) => (_bySourceUriCache ??= {
+        for (final alias in _sourceAliases.entries)
+          if (_byId[alias.value] case final track?) alias.key: track,
         for (final track in _tracks)
           if (track.sourceUri != null) track.sourceUri!: track,
       })[sourceUri];
@@ -863,7 +884,10 @@ class LibraryProvider extends ChangeNotifier {
         uri: uri,
         headers: headers,
       );
-      if (_addNewTracks([track]) == 0) return false;
+      if (_addNewTracks([track]) == 0) {
+        await _rememberSourceAlias(track.sourceUri, track.id);
+        return false;
+      }
       _refreshDownloadedSourceUris();
       await _service.save(_tracks);
       return true;
@@ -893,6 +917,7 @@ class LibraryProvider extends ChangeNotifier {
             headers: headers,
           );
           if (_addNewTracks([track]) == 0) {
+            await _rememberSourceAlias(track.sourceUri, track.id);
             skipped++;
           } else {
             added++;
@@ -921,7 +946,10 @@ class LibraryProvider extends ChangeNotifier {
       originalName: originalName,
       sourceUri: sourceUri,
     );
-    if (_addNewTracks([track]) == 0) return false;
+    if (_addNewTracks([track]) == 0) {
+      await _rememberSourceAlias(track.sourceUri, track.id);
+      return false;
+    }
     _refreshDownloadedSourceUris();
     await _service.save(_tracks);
     notifyListeners();
