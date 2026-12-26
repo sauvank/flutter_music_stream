@@ -54,6 +54,8 @@
 - [x] Relais Windows validé avec le vrai serveur : démarrage, titre suivant, déplacement dans le morceau.
 - [ ] Valider sous Windows un téléchargement réel puis le retrait de la copie.
 - [ ] Réduire le délai de démarrage en streaming (4 à 8 s mesurées, le serveur mettant environ 3 s par requête).
+- [ ] Livre audio M4B de 1 Go en streaming : plus de 3 min avant de démarrer (index de 11 Mo en fin de fichier, à environ 50 Ko/s). Garder cet index sur le disque, puis vérifier que la lecture reprend au signet.
+- [ ] Première synchro d’un appareil : son signet local plus récent remplace celui du compte sans demander.
 - [ ] Faire correspondre les pistes en streaming (`remote:`) à la même musique du téléphone pour la synchro.
 - [ ] Signaler les morceaux d’une playlist absents de l’appareil : une playlist synchronisée depuis un téléphone s’affiche « 0 morceau » sur PC.
 

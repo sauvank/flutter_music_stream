@@ -24,6 +24,11 @@ firebase apps:sdkconfig ANDROID <appId Android> -o android/app/google-services.j
 firebase apps:sdkconfig IOS <appId iOS> -o ios/Runner/GoogleService-Info.plist
 ```
 
+- Windows et Linux : la configuration de l’app Web « MusicStream Desktop »
+  (JSON encodé en base64) se passe à la compilation, par
+  `--dart-define-from-file=<fichier hors dépôt>` avec la clé
+  `FIREBASE_DESKTOP_CONFIG_B64`. Un build local sans elle s’ouvre normalement
+  mais ne synchronise rien.
 - Le plugin Gradle `com.google.gms.google-services` n’est appliqué que si
   `android/app/google-services.json` existe.
 - Google Sign-In sur Android exige l’empreinte SHA-1 de la clé de signature :
