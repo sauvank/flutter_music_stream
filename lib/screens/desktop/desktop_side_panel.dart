@@ -43,8 +43,7 @@ class DesktopSidePanel extends StatelessWidget {
                 },
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style:
-                    const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                style: displayStyle(18),
               ),
             ),
             IconButton(
@@ -95,7 +94,7 @@ class _NowPlaying extends StatelessWidget {
           builder: (context, constraints) => TrackArtwork(
             track: track,
             size: constraints.maxWidth,
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(12),
           ),
         ),
         const SizedBox(height: 16),
@@ -103,12 +102,7 @@ class _NowPlaying extends StatelessWidget {
           track.title,
           maxLines: 3,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-            fontSize: 22,
-            height: 1.2,
-            letterSpacing: -.3,
-            fontWeight: FontWeight.w800,
-          ),
+          style: displayStyle(26),
         ),
         const SizedBox(height: 4),
         LinkText(
@@ -162,7 +156,7 @@ class _NowPlaying extends StatelessWidget {
 
   static Widget _title(String text) => Text(
         text,
-        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+        style: displayStyle(17),
       );
 }
 

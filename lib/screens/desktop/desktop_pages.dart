@@ -13,7 +13,9 @@ import '../../widgets/import_music_sheet.dart';
 import '../library_screen.dart';
 import '../servers_screen.dart';
 import '../settings_screen.dart';
+import 'desktop_ambience.dart';
 import 'desktop_navigation.dart';
+import 'desktop_player_bar.dart' show pageOf;
 import 'desktop_sidebar.dart';
 import 'desktop_theme.dart';
 import 'desktop_track_table.dart';
@@ -57,6 +59,7 @@ class DesktopPageView extends StatelessWidget {
           cover: (size) => CollectionCover(
             tracks: const [],
             size: size,
+            seed: 'a',
             icon: Icons.music_note_rounded,
           ),
         );
@@ -76,6 +79,7 @@ class DesktopPageView extends StatelessWidget {
           cover: (size) => CollectionCover(
             tracks: const [],
             size: size,
+            seed: 'd',
             icon: Icons.history_rounded,
           ),
           empty: l10n.emptyHistoryBody,
@@ -197,14 +201,37 @@ class _Message extends StatelessWidget {
       );
 }
 
-/// Fades [color] into the page from its top edge.
-BoxDecoration _wash(Color color) => BoxDecoration(
-      gradient: LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        colors: [color, color.withValues(alpha: 0)],
-      ),
-    );
+/// The light of a cover on the top of its page, fading into the panel.
+class _Wash extends StatelessWidget {
+  const _Wash({
+    required this.artworkUri,
+    required this.seed,
+    required this.child,
+  });
+  final String? artworkUri;
+  final String seed;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Stack(children: [
+        Positioned.fill(
+          child: ShaderMask(
+            blendMode: BlendMode.dstIn,
+            shaderCallback: const LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Colors.white, Colors.transparent],
+              stops: [.25, 1],
+            ).createShader,
+            child: Stack(fit: StackFit.expand, children: [
+              CoverLight(artworkUri: artworkUri, seed: seed),
+              ColoredBox(color: DesktopColors.of(context).scrim),
+            ]),
+          ),
+        ),
+        child,
+      ]);
+}
 
 // Cards for each kind of collection, shared by home, search and grids.
 
@@ -256,7 +283,12 @@ Widget _playlistCard(BuildContext context, MusicPlaylist playlist) {
         ? playlist.description
         : context.l10n.trackCount(tracks.length),
     tracks: tracks,
-    cover: (size) => CollectionCover(tracks: tracks, size: size, mosaic: true),
+    cover: (size) => CollectionCover(
+      tracks: tracks,
+      size: size,
+      mosaic: true,
+      seed: playlist.name,
+    ),
     onOpen: () => context
         .read<DesktopNavigator>()
         .go(DesktopPage(DesktopView.playlist, playlist.id)),
@@ -343,11 +375,7 @@ Widget _heading(String text, {VoidCallback? onTap}) => Align(
       child: LinkText(
         text,
         onTap: onTap,
-        style: const TextStyle(
-          fontSize: 22,
-          letterSpacing: -.4,
-          fontWeight: FontWeight.w800,
-        ),
+        style: displayStyle(26),
       ),
     );
 
@@ -364,9 +392,8 @@ class _HomePage extends StatelessWidget {
       return _Message(
         '${l10n.emptyLibraryTitle}\n${l10n.emptyLibraryBody}',
         action: FilledButton.icon(
-          onPressed: library.isImporting
-              ? null
-              : () => showMusicImportSheet(context),
+          onPressed:
+              library.isImporting ? null : () => showMusicImportSheet(context),
           icon: const Icon(Icons.add_rounded),
           label: Text(l10n.addMyMusic),
         ),
@@ -385,43 +412,34 @@ class _HomePage extends StatelessWidget {
       key: const PageStorageKey('desktop-home'),
       slivers: [
         SliverToBoxAdapter(
-          child: DecoratedBox(
-            decoration: _wash(
-                DesktopColors.of(context).accent.withValues(alpha: .20)),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(_gutter, 20, _gutter, 8),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Wrap(spacing: 8, runSpacing: 8, children: [
-                    for (final (view, label) in [
-                      (DesktopView.albums, l10n.modeAlbums),
-                      (DesktopView.artists, l10n.modeArtists),
-                      (DesktopView.genres, l10n.modeGenres),
-                      (DesktopView.playlists, l10n.modePlaylists),
-                      if (index.books.isNotEmpty)
-                        (DesktopView.audiobooks, l10n.modeAudiobooks),
-                      (DesktopView.history, l10n.modeHistory),
-                    ])
-                      DesktopChip(
-                        label: label,
-                        selected: false,
-                        onTap: () => open(view),
-                      ),
-                  ]),
-                  const SizedBox(height: 24),
-                  Text(
-                    greeting,
-                    style: const TextStyle(
-                      fontSize: 32,
-                      letterSpacing: -.8,
-                      fontWeight: FontWeight.w800,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(_gutter, 24, _gutter, 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(greeting, style: displayStyle(40)),
+                const SizedBox(height: 16),
+                Wrap(spacing: 8, runSpacing: 8, children: [
+                  for (final (view, label) in [
+                    (DesktopView.albums, l10n.modeAlbums),
+                    (DesktopView.artists, l10n.modeArtists),
+                    (DesktopView.genres, l10n.modeGenres),
+                    (DesktopView.playlists, l10n.modePlaylists),
+                    if (index.books.isNotEmpty)
+                      (DesktopView.audiobooks, l10n.modeAudiobooks),
+                    (DesktopView.history, l10n.modeHistory),
+                  ])
+                    DesktopChip(
+                      label: label,
+                      selected: false,
+                      onTap: () => open(view),
                     ),
-                  ),
-                  const SizedBox(height: 16),
-                  _QuickAccess(index: index, library: library),
-                ],
-              ),
+                ]),
+                const SizedBox(height: 20),
+                _Spotlight(index: index, library: library),
+                const SizedBox(height: 12),
+                _QuickAccess(index: index, library: library),
+              ],
             ),
           ),
         ),
@@ -464,6 +482,174 @@ class _HomePage extends StatelessWidget {
   }
 }
 
+/// What to go on with, larger than all the rest: the album or book that
+/// plays, or else the last one heard, or else the last one added.
+class _Spotlight extends StatelessWidget {
+  const _Spotlight({required this.index, required this.library});
+  final LibraryIndex index;
+  final LibraryProvider library;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final current =
+        context.select<PlayerProvider, MusicTrack?>((player) => player.current);
+    final added = index.recentlyAddedAlbums.firstOrNull;
+    MusicTrack? track;
+    DesktopPage? page;
+    for (final candidate in [
+      current,
+      index.history.firstOrNull,
+      if (added != null) index.albums[added]?.firstOrNull,
+    ].nonNulls) {
+      page = pageOf(library, candidate);
+      if (page == null) continue;
+      track = candidate;
+      break;
+    }
+    if (track == null || page == null) return const SizedBox.shrink();
+    final target = page;
+    final shown = track;
+    final book = target.view == DesktopView.audiobook
+        ? index.books
+            .where((book) => LibraryIndex.bookId(book) == target.id)
+            .firstOrNull
+        : null;
+    final tracks = book?.chapters ?? index.albums[shown.album] ?? [shown];
+    final title = book?.title ??
+        (shown.album == MusicTrack.unknownAlbum ? shown.title : shown.album);
+    final progress = book?.progress;
+    final length = totalLength(tracks);
+    final state = playbackOf(context, tracks);
+    final player = context.read<PlayerProvider>();
+    void open() => context.read<DesktopNavigator>().go(target);
+    // Always light on dark, in both themes: the cover colors the ground.
+    const text = Colors.white;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(18),
+      child: Stack(children: [
+        Positioned.fill(child: CoverLight(artworkUri: shown.artworkUri)),
+        const Positioned.fill(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: [Color(0xB3000000), Color(0x4D000000)],
+              ),
+            ),
+          ),
+        ),
+        LayoutBuilder(builder: (context, constraints) {
+          final wide = constraints.maxWidth >= 680;
+          final size = wide ? 208.0 : 136.0;
+          final titleSize = title.length > 36
+              ? 30.0
+              : title.length > 18 || !wide
+                  ? 40.0
+                  : 60.0;
+          Widget sleeve(double size, double radius) =>
+              CollectionCover(tracks: tracks, size: size, radius: radius);
+          return Padding(
+            padding: const EdgeInsets.all(24),
+            child: Row(children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      state.current
+                          ? l10n.nowPlayingView
+                          : index.history.isEmpty
+                              ? l10n.recentlyAdded
+                              : l10n.recentlyPlayed,
+                      style: const TextStyle(
+                        color: text,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    // Two lines, where a link elsewhere keeps to one.
+                    Semantics(
+                      link: true,
+                      child: MouseRegion(
+                        cursor: SystemMouseCursors.click,
+                        child: GestureDetector(
+                          onTap: open,
+                          child: Text(
+                            title,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: displayStyle(titleSize, color: text),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      [
+                        l10n.metadata(book?.author ?? shown.artist),
+                        if (progress != null)
+                          l10n.audiobookProgress((progress * 100).floor())
+                        else if (book == null)
+                          l10n.trackCount(tracks.length),
+                        if (length != null) length,
+                      ].join(' · '),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: text, fontSize: 14),
+                    ),
+                    const SizedBox(height: 20),
+                    Wrap(spacing: 10, runSpacing: 10, children: [
+                      FilledButton.icon(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: Colors.white,
+                          foregroundColor: const Color(0xFF17131F),
+                          iconColor: const Color(0xFF17131F),
+                          minimumSize: const Size(0, 46),
+                        ),
+                        onPressed: state.current
+                            ? player.toggle
+                            : book != null
+                                ? () => resumeAudiobook(context, book)
+                                : () => player.playAll(tracks),
+                        icon: Icon(state.playing
+                            ? Icons.pause_rounded
+                            : Icons.play_arrow_rounded),
+                        label: Text(
+                            state.playing ? l10n.actionPause : l10n.actionPlay),
+                      ),
+                      if (book == null && tracks.length > 1)
+                        TextButton.icon(
+                          style: TextButton.styleFrom(
+                            backgroundColor: const Color(0x2EFFFFFF),
+                            foregroundColor: text,
+                            iconColor: text,
+                            minimumSize: const Size(0, 46),
+                          ),
+                          onPressed: () => player.playShuffled(tracks),
+                          icon: const Icon(Icons.shuffle_rounded, size: 20),
+                          label: Text(l10n.shufflePlay),
+                        ),
+                    ]),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 24),
+              GestureDetector(
+                onTap: open,
+                child: book == null
+                    ? RecordSleeve(
+                        size: size, playing: state.playing, cover: sleeve)
+                    : sleeve(size, 10),
+              ),
+            ]),
+          );
+        }),
+      ]),
+    );
+  }
+}
+
 /// Up to eight shortcuts: favorites, then playlists, then recent albums.
 class _QuickAccess extends StatelessWidget {
   const _QuickAccess({required this.index, required this.library});
@@ -486,13 +672,14 @@ class _QuickAccess extends StatelessWidget {
             _QuickTile(
               title: context.l10n.favorites,
               tracks: index.favorites,
-              cover: const FavoritesCover(size: 56, radius: 0),
+              cover: const FavoritesCover(size: 64, radius: 0),
               page: const DesktopPage(DesktopView.favorites),
             ),
             for (final playlist in library.playlists.take(3))
               _QuickTile(
                 title: playlist.name,
                 tracks: library.tracksForPlaylist(playlist),
+                seed: playlist.name,
                 page: DesktopPage(DesktopView.playlist, playlist.id),
               ),
             for (final album in albums.take(8))
@@ -504,8 +691,7 @@ class _QuickAccess extends StatelessWidget {
           ];
           final shown = all.take(columns * 2).toList();
           const gap = 10.0;
-          final width =
-              (constraints.maxWidth - gap * (columns - 1)) / columns;
+          final width = (constraints.maxWidth - gap * (columns - 1)) / columns;
           return Wrap(spacing: gap, runSpacing: gap, children: [
             for (final tile in shown)
               SizedBox(width: width.floorToDouble(), child: tile),
@@ -520,57 +706,79 @@ class _QuickTile extends StatelessWidget {
     required this.tracks,
     required this.page,
     this.cover,
+    this.seed = '',
   });
   final String title;
   final List<MusicTrack> tracks;
   final DesktopPage page;
   final Widget? cover;
+  final String seed;
 
   @override
   Widget build(BuildContext context) {
-    final colors = DesktopColors.of(context);
     final state = playbackOf(context, tracks);
+    final artwork =
+        tracks.map((track) => track.artworkUri).nonNulls.firstOrNull;
     return Hoverable(
       builder: (context, hovered) => Material(
-        color: hovered ? colors.selected : colors.hover,
-        borderRadius: BorderRadius.circular(6),
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(12),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: () => context.read<DesktopNavigator>().go(page),
           child: SizedBox(
-            height: 56,
-            child: Row(children: [
-              cover ??
-                  CollectionCover(
-                    tracks: tracks,
-                    size: 56,
-                    radius: 0,
-                    mosaic: page.view == DesktopView.playlist,
-                  ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 14,
-                    height: 1.25,
-                    fontWeight: FontWeight.w700,
-                    color: state.current ? colors.accent : colors.text,
-                  ),
+            height: 64,
+            child: Stack(children: [
+              Positioned.fill(
+                child: CoverLight(
+                  artworkUri: cover == null ? artwork : null,
+                  seed: seed,
                 ),
               ),
-              if (tracks.isNotEmpty && (hovered || state.playing))
-                PlayCircle(
-                  size: 36,
-                  playing: state.playing,
-                  onPressed: () {
-                    final player = context.read<PlayerProvider>();
-                    state.current ? player.toggle() : player.playAll(tracks);
-                  },
+              // White text on it, whatever the cover.
+              Positioned.fill(
+                child: ColoredBox(
+                  color: hovered
+                      ? const Color(0x6E000000)
+                      : const Color(0x8C000000),
                 ),
-              const SizedBox(width: 10),
+              ),
+              Row(children: [
+                cover ??
+                    CollectionCover(
+                      tracks: tracks,
+                      size: 64,
+                      radius: 0,
+                      seed: seed,
+                      mosaic: page.view == DesktopView.playlist,
+                    ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 14,
+                      height: 1.25,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+                if (tracks.isNotEmpty && (hovered || state.playing))
+                  PlayCircle(
+                    size: 38,
+                    color: Colors.white,
+                    foreground: const Color(0xFF17131F),
+                    playing: state.playing,
+                    onPressed: () {
+                      final player = context.read<PlayerProvider>();
+                      state.current ? player.toggle() : player.playAll(tracks);
+                    },
+                  ),
+                const SizedBox(width: 12),
+              ]),
             ]),
           ),
         ),
@@ -641,16 +849,11 @@ class _GridPage extends StatelessWidget {
                   children: [
                     Text(
                       title,
-                      style: const TextStyle(
-                        fontSize: 32,
-                        letterSpacing: -.8,
-                        fontWeight: FontWeight.w800,
-                      ),
+                      style: displayStyle(44),
                     ),
                     Text(
                       detail,
-                      style:
-                          TextStyle(color: DesktopColors.of(context).muted),
+                      style: TextStyle(color: DesktopColors.of(context).muted),
                     ),
                   ],
                 ),
@@ -675,8 +878,8 @@ class _GridPage extends StatelessWidget {
           )
         else
           SliverPadding(
-            padding: const EdgeInsets.fromLTRB(
-                _gutter - 12, 0, _gutter - 12, 32),
+            padding:
+                const EdgeInsets.fromLTRB(_gutter - 12, 0, _gutter - 12, 32),
             sliver: SliverLayoutBuilder(builder: (context, constraints) {
               final columns = _columnsFor(constraints.crossAxisExtent);
               return SliverGrid.builder(
@@ -738,25 +941,25 @@ class _CollectionPage extends StatelessWidget {
         : tracks.map((track) => track.artworkUri).nonNulls.firstOrNull;
     return ArtworkScheme(
       artworkUri: artwork,
+      faithful: true,
       builder: (context, scheme) {
-        final colors = DesktopColors.of(context);
-        final tint = (scheme?.primaryContainer ?? colors.accent)
-            .withValues(alpha: scheme == null ? .22 : .75);
         return CustomScrollView(
           key: PageStorageKey('desktop-${page.view.name}-${page.id}'),
           slivers: [
             SliverToBoxAdapter(
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 300),
-                decoration: _wash(tint),
-                padding: const EdgeInsets.fromLTRB(_gutter, 40, _gutter, 16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _header(context),
-                    const SizedBox(height: 24),
-                    _actions(context),
-                  ],
+              child: _Wash(
+                artworkUri: artwork,
+                seed: cover == null ? title : '',
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(_gutter, 36, _gutter, 16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _header(context),
+                      const SizedBox(height: 24),
+                      _actions(context, scheme),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -811,38 +1014,51 @@ class _CollectionPage extends StatelessWidget {
     final navigator = context.read<DesktopNavigator>();
     return LayoutBuilder(builder: (context, constraints) {
       final wide = constraints.maxWidth >= 640;
-      final size = wide ? 200.0 : 136.0;
+      final size = wide ? 216.0 : 136.0;
+      final record =
+          page.view == DesktopView.album && constraints.maxWidth >= 720;
       // Long names step down instead of filling the page.
       final titleSize = title.length > 48
           ? 28.0
           : title.length > 24 || !wide
               ? 38.0
-              : 60.0;
+              : record
+                  ? 60.0
+                  : 72.0;
       final length = totalLength(tracks);
       final style = TextStyle(fontSize: 14, color: colors.text);
       return Row(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          DecoratedBox(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(circular ? size : 8),
-              boxShadow: const [
-                BoxShadow(
-                  color: Color(0x59000000),
-                  blurRadius: 32,
-                  offset: Offset(0, 8),
-                ),
-              ],
+          if (record)
+            RecordSleeve(
+              size: size,
+              playing: playbackOf(context, tracks).playing,
+              cover: (size, radius) =>
+                  CollectionCover(tracks: tracks, size: size, radius: radius),
+            )
+          else
+            DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(circular ? size : 10),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x59000000),
+                    blurRadius: 32,
+                    offset: Offset(0, 8),
+                  ),
+                ],
+              ),
+              child: cover?.call(size) ??
+                  CollectionCover(
+                    tracks: tracks,
+                    size: size,
+                    radius: 10,
+                    seed: title,
+                    circular: circular,
+                    mosaic: playlist != null || page.view == DesktopView.genre,
+                  ),
             ),
-            child: cover?.call(size) ??
-                CollectionCover(
-                  tracks: tracks,
-                  size: size,
-                  radius: 8,
-                  circular: circular,
-                  mosaic: playlist != null || page.view == DesktopView.genre,
-                ),
-          ),
           const SizedBox(width: 24),
           Expanded(
             child: Column(
@@ -855,12 +1071,7 @@ class _CollectionPage extends StatelessWidget {
                     title,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: titleSize,
-                      height: 1.12,
-                      letterSpacing: -titleSize * .03,
-                      fontWeight: FontWeight.w800,
-                    ),
+                    style: displayStyle(titleSize),
                   ),
                 ),
                 if (description.isNotEmpty)
@@ -870,7 +1081,7 @@ class _CollectionPage extends StatelessWidget {
                       description,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: style.copyWith(color: colors.muted),
+                      style: style,
                     ),
                   ),
                 Row(children: [
@@ -909,7 +1120,7 @@ class _CollectionPage extends StatelessWidget {
     });
   }
 
-  Widget _actions(BuildContext context) {
+  Widget _actions(BuildContext context, ColorScheme? scheme) {
     final l10n = context.l10n;
     final colors = DesktopColors.of(context);
     final player = context.read<PlayerProvider>();
@@ -918,7 +1129,9 @@ class _CollectionPage extends StatelessWidget {
     final book = this.book;
     return Row(children: [
       PlayCircle(
-        size: 56,
+        size: 60,
+        color: scheme?.primary,
+        foreground: scheme?.onPrimary,
         playing: state.playing,
         onPressed: tracks.isEmpty
             ? null
@@ -933,16 +1146,15 @@ class _CollectionPage extends StatelessWidget {
         IconButton(
           tooltip: l10n.shufflePlay,
           iconSize: 26,
-          color: colors.muted,
-          onPressed:
-              tracks.isEmpty ? null : () => player.playShuffled(tracks),
+          color: colors.text,
+          onPressed: tracks.isEmpty ? null : () => player.playShuffled(tracks),
           icon: const Icon(Icons.shuffle_rounded),
         ),
       if (tracks.isNotEmpty)
         IconButton(
           tooltip: l10n.addToQueue,
           iconSize: 26,
-          color: colors.muted,
+          color: colors.text,
           onPressed: () async {
             final messenger = ScaffoldMessenger.of(context);
             await player.addAllToQueue(tracks);
@@ -955,21 +1167,21 @@ class _CollectionPage extends StatelessWidget {
         IconButton(
           tooltip: l10n.addTracks,
           iconSize: 26,
-          color: colors.muted,
+          color: colors.text,
           onPressed: () => selectPlaylistTracks(context, playlist),
           icon: const Icon(Icons.playlist_add_rounded),
         ),
         IconButton(
           tooltip: l10n.editPlaylist,
           iconSize: 22,
-          color: colors.muted,
+          color: colors.text,
           onPressed: () => editPlaylistDialog(context, playlist),
           icon: const Icon(Icons.edit_outlined),
         ),
         IconButton(
           tooltip: l10n.delete,
           iconSize: 22,
-          color: colors.muted,
+          color: colors.text,
           onPressed: () async {
             final library = context.read<LibraryProvider>();
             final navigator = context.read<DesktopNavigator>();
@@ -983,7 +1195,7 @@ class _CollectionPage extends StatelessWidget {
         IconButton(
           tooltip: l10n.addToPlaylist,
           iconSize: 26,
-          color: colors.muted,
+          color: colors.text,
           onPressed: () => showAddToPlaylistSheet(context, tracks),
           icon: const Icon(Icons.playlist_add_rounded),
         ),

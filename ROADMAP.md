@@ -50,7 +50,8 @@
 
 ## En cours
 
-- [ ] Valider l’interface PC sous Windows avec une vraie bibliothèque et une lecture audio réelle (testée sous Linux sans moteur audio).
+- [ ] Valider la lecture audio réelle dans l’interface PC sous Windows (affichage vérifié avec une vraie bibliothèque).
+- [ ] Signaler les morceaux d’une playlist absents de l’appareil : une playlist synchronisée depuis un téléphone s’affiche « 0 morceau » sur PC.
 
 - [ ] Compléter le test des gros téléchargements avec le catalogue réel (fichiers longs/pochettes), une coupure réseau et un arrêt du processus pendant le lot; préserver les données Play.
 - [ ] Revue UI petit écran : débordement des commandes Lecture à 320 px repéré; correctif différé pendant la priorité stabilité des téléchargements.

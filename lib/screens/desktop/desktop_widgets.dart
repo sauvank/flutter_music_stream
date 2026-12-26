@@ -5,6 +5,7 @@ import '../../l10n/l10n.dart';
 import '../../models/music_track.dart';
 import '../../providers/player_provider.dart';
 import '../../widgets/track_artwork.dart';
+import 'desktop_ambience.dart';
 import 'desktop_theme.dart';
 
 /// `m:ss`, or `h:mm:ss` from an hour.
@@ -34,10 +35,11 @@ class CollectionCover extends StatelessWidget {
     super.key,
     required this.tracks,
     required this.size,
-    this.radius = 6,
+    this.radius = 8,
     this.circular = false,
     this.icon = Icons.queue_music_rounded,
     this.mosaic = false,
+    this.seed = '',
   });
 
   final List<MusicTrack> tracks;
@@ -46,20 +48,28 @@ class CollectionCover extends StatelessWidget {
   final bool circular;
   final bool mosaic;
 
+  /// Picks the colors when there is no track to take an artwork from.
+  final String seed;
+
   /// Shown when there is no track to take an artwork from.
   final IconData icon;
 
   @override
   Widget build(BuildContext context) {
-    final colors = DesktopColors.of(context);
     final borderRadius = BorderRadius.circular(circular ? size : radius);
     if (tracks.isEmpty) {
       return Container(
         width: size,
         height: size,
-        decoration:
-            BoxDecoration(color: colors.raised, borderRadius: borderRadius),
-        child: Icon(icon, size: size * .42, color: colors.muted),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: seedGradient(seed),
+          ),
+          borderRadius: borderRadius,
+        ),
+        child: Icon(icon, size: size * .42, color: Colors.white),
       );
     }
     if (mosaic) {
@@ -108,11 +118,15 @@ class FavoritesCover extends StatelessWidget {
         width: size,
         height: size,
         decoration: BoxDecoration(
-          color: const Color(0xFF6A3DF0),
+          gradient: const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFF7C4DFF), Color(0xFFE53E7F)],
+          ),
           borderRadius: BorderRadius.circular(radius),
         ),
-        child: Icon(Icons.favorite_rounded,
-            size: size * .44, color: Colors.white),
+        child:
+            Icon(Icons.favorite_rounded, size: size * .44, color: Colors.white),
       );
 }
 
@@ -232,10 +246,10 @@ class CoverCard extends StatelessWidget {
     return Hoverable(
       builder: (context, hovered) => Material(
         color: hovered ? colors.hover : Colors.transparent,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(14),
         child: InkWell(
           onTap: onOpen,
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(14),
           child: Padding(
             padding: const EdgeInsets.all(_padding),
             child: Column(
@@ -244,7 +258,12 @@ class CoverCard extends StatelessWidget {
                 LayoutBuilder(
                   builder: (context, constraints) => Stack(
                     children: [
-                      cover(constraints.maxWidth),
+                      AnimatedScale(
+                        scale: hovered ? 1.03 : 1,
+                        duration: const Duration(milliseconds: 180),
+                        curve: Curves.easeOutCubic,
+                        child: cover(constraints.maxWidth),
+                      ),
                       Positioned(
                         right: 8,
                         bottom: 8,
@@ -278,8 +297,8 @@ class CoverCard extends StatelessWidget {
                   subtitle,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                      fontSize: 13, height: 1.4, color: colors.muted),
+                  style:
+                      TextStyle(fontSize: 13, height: 1.4, color: colors.muted),
                 ),
               ],
             ),

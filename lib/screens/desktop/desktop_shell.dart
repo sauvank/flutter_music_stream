@@ -7,7 +7,9 @@ import '../../l10n/l10n.dart';
 import '../../providers/download_queue_provider.dart';
 import '../../providers/library_provider.dart';
 import '../../providers/player_provider.dart';
+import '../../widgets/artwork_scheme.dart';
 import '../downloads_sheet.dart';
+import 'desktop_ambience.dart';
 import 'desktop_navigation.dart';
 import 'desktop_pages.dart';
 import 'desktop_player_bar.dart';
@@ -38,10 +40,16 @@ class _DesktopShellState extends State<DesktopShell> {
   }
 
   @override
-  Widget build(BuildContext context) => ChangeNotifierProvider.value(
-        value: widget.navigator,
-        child: Theme(
-          data: desktopTheme(context),
+  Widget build(BuildContext context) {
+    final artwork = context.select<PlayerProvider, String?>(
+        (player) => player.current?.artworkUri);
+    return ChangeNotifierProvider.value(
+      value: widget.navigator,
+      child: ArtworkScheme(
+        artworkUri: artwork,
+        faithful: true,
+        builder: (context, scheme) => Theme(
+          data: desktopTheme(context, cover: scheme),
           child: DesktopShortcuts(
             navigator: widget.navigator,
             searchFocus: _searchFocus,
@@ -54,19 +62,23 @@ class _DesktopShellState extends State<DesktopShell> {
                   widget.navigator.forward();
                 }
               },
-              child: Builder(builder: _window),
+              child: Stack(children: [
+                Positioned.fill(child: DesktopRoom(artworkUri: artwork)),
+                Builder(builder: _window),
+              ]),
             ),
           ),
         ),
-      );
+      ),
+    );
+  }
 
   Widget _window(BuildContext context) {
     final navigator = context.watch<DesktopNavigator>();
     final playing = context
         .select<PlayerProvider, bool>((player) => player.current != null);
     final width = MediaQuery.sizeOf(context).width;
-    final panel =
-        playing ? navigator.panelFor(wide: width >= 1280) : null;
+    final panel = playing ? navigator.panelFor(wide: width >= 1280) : null;
     // Below this the page would be squeezed: the panel floats over it.
     final floating = panel != null && width < 1000;
     final roomy = width >= (panel != null && !floating ? 1160 : 960);
@@ -125,7 +137,10 @@ class _DesktopShellState extends State<DesktopShell> {
                     decoration: const BoxDecoration(boxShadow: [
                       BoxShadow(color: Color(0x80000000), blurRadius: 24),
                     ]),
-                    child: _Panel(child: DesktopSidePanel(panel: panel)),
+                    child: _Panel(
+                      floating: true,
+                      child: DesktopSidePanel(panel: panel),
+                    ),
                   ),
                 ),
             ]),
@@ -137,16 +152,22 @@ class _DesktopShellState extends State<DesktopShell> {
 }
 
 class _Panel extends StatelessWidget {
-  const _Panel({required this.child});
+  const _Panel({required this.child, this.floating = false});
   final Widget child;
 
+  /// Over a page, which must not show through.
+  final bool floating;
+
   @override
-  Widget build(BuildContext context) => Material(
-        color: DesktopColors.of(context).panel,
-        borderRadius: BorderRadius.circular(8),
-        clipBehavior: Clip.antiAlias,
-        child: child,
-      );
+  Widget build(BuildContext context) {
+    final colors = DesktopColors.of(context);
+    return Material(
+      color: floating ? colors.panel : colors.glass,
+      borderRadius: BorderRadius.circular(14),
+      clipBehavior: Clip.antiAlias,
+      child: child,
+    );
+  }
 }
 
 class _TopBar extends StatelessWidget {
@@ -166,7 +187,7 @@ class _TopBar extends StatelessWidget {
         IconButton(
           tooltip: tooltip,
           isSelected: view == target,
-          color: view == target ? colors.text : colors.muted,
+          color: view == target ? colors.accent : colors.text,
           onPressed: () => navigator.go(DesktopPage(target)),
           icon: Icon(view == target ? selected : icon),
         );
@@ -201,11 +222,11 @@ class _TopBar extends StatelessWidget {
                     tooltip: l10n.navHome,
                     isSelected: view == DesktopView.home,
                     style: IconButton.styleFrom(
-                      backgroundColor: colors.raised,
+                      backgroundColor: colors.fill,
                       fixedSize: const Size.square(48),
                     ),
                     color:
-                        view == DesktopView.home ? colors.text : colors.muted,
+                        view == DesktopView.home ? colors.accent : colors.text,
                     onPressed: () =>
                         navigator.go(const DesktopPage(DesktopView.home)),
                     icon: Icon(view == DesktopView.home
@@ -222,7 +243,7 @@ class _TopBar extends StatelessWidget {
             child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
               IconButton(
                 tooltip: l10n.downloads,
-                color: colors.muted,
+                color: colors.text,
                 onPressed: () => showDownloadQueue(context),
                 icon: Badge(
                   isLabelVisible: downloads > 0,
@@ -230,8 +251,8 @@ class _TopBar extends StatelessWidget {
                   child: const Icon(Icons.download_for_offline_outlined),
                 ),
               ),
-              go(DesktopView.servers, Icons.cloud_outlined,
-                  Icons.cloud_rounded, l10n.navServers),
+              go(DesktopView.servers, Icons.cloud_outlined, Icons.cloud_rounded,
+                  l10n.navServers),
               go(DesktopView.settings, Icons.settings_outlined,
                   Icons.settings_rounded, l10n.navSettings),
             ]),
@@ -280,8 +301,8 @@ class _SearchFieldState extends State<_SearchField> {
   Widget build(BuildContext context) {
     final colors = DesktopColors.of(context);
     final l10n = context.l10n;
-    final query =
-        context.select<DesktopNavigator, String>((navigator) => navigator.query);
+    final query = context
+        .select<DesktopNavigator, String>((navigator) => navigator.query);
     OutlineInputBorder border(Color color, double width) => OutlineInputBorder(
           borderRadius: BorderRadius.circular(24),
           borderSide: BorderSide(color: color, width: width),
@@ -298,13 +319,13 @@ class _SearchFieldState extends State<_SearchField> {
       decoration: InputDecoration(
         isDense: true,
         filled: true,
-        fillColor: colors.raised,
+        fillColor: colors.fill,
         hoverColor: colors.hover,
         hintText: l10n.searchHint,
         hintMaxLines: 1,
-        hintStyle: TextStyle(color: colors.muted),
+        hintStyle: TextStyle(color: colors.text.withValues(alpha: .75)),
         contentPadding: const EdgeInsets.symmetric(vertical: 14),
-        prefixIcon: Icon(Icons.search_rounded, color: colors.muted),
+        prefixIcon: Icon(Icons.search_rounded, color: colors.text),
         suffixIcon: query.isEmpty
             ? null
             : IconButton(
@@ -316,7 +337,7 @@ class _SearchFieldState extends State<_SearchField> {
                 icon: const Icon(Icons.close_rounded, size: 20),
               ),
         enabledBorder: border(Colors.transparent, 1),
-        focusedBorder: border(colors.text, 2),
+        focusedBorder: border(colors.accent, 2),
       ),
     );
   }
@@ -378,8 +399,8 @@ class DesktopShortcuts extends StatelessWidget {
         action = event is KeyRepeatEvent ? () {} : player.toggle;
       } else if (left || right) {
         final target = player.position + Duration(seconds: left ? -10 : 10);
-        action = () =>
-            player.seek(target < Duration.zero ? Duration.zero : target);
+        action =
+            () => player.seek(target < Duration.zero ? Duration.zero : target);
       }
     }
     if (action == null) return KeyEventResult.ignored;

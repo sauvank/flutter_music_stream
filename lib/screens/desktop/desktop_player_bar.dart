@@ -37,28 +37,36 @@ class DesktopPlayerBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final player = context.watch<PlayerProvider>();
     final track = player.current;
-    return SizedBox(
-      height: 80,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final compact = constraints.maxWidth < 1000;
-          return Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: Row(children: [
-              Expanded(
-                flex: 3,
-                child: track == null
-                    ? const SizedBox.shrink()
-                    : _CurrentTrack(track: track),
-              ),
-              Expanded(flex: 4, child: _Transport(player: player)),
-              Expanded(
-                flex: 3,
-                child: _Tools(player: player, panel: panel, compact: compact),
-              ),
-            ]),
-          );
-        },
+    return Padding(
+      padding: const EdgeInsets.all(8),
+      child: Material(
+        color: DesktopColors.of(context).glass,
+        borderRadius: BorderRadius.circular(18),
+        child: SizedBox(
+          height: 88,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final compact = constraints.maxWidth < 1000;
+              return Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Row(children: [
+                  Expanded(
+                    flex: 3,
+                    child: track == null
+                        ? const SizedBox.shrink()
+                        : _CurrentTrack(track: track),
+                  ),
+                  Expanded(flex: 4, child: _Transport(player: player)),
+                  Expanded(
+                    flex: 3,
+                    child:
+                        _Tools(player: player, panel: panel, compact: compact),
+                  ),
+                ]),
+              );
+            },
+          ),
+        ),
       ),
     );
   }
@@ -81,8 +89,8 @@ class _CurrentTrack extends StatelessWidget {
     return Row(children: [
       TrackArtwork(
         track: track,
-        size: 56,
-        borderRadius: BorderRadius.circular(4),
+        size: 64,
+        borderRadius: BorderRadius.circular(10),
       ),
       const SizedBox(width: 12),
       Flexible(
@@ -164,7 +172,9 @@ class _Transport extends StatelessWidget {
             else
               button(
                 Icons.shuffle_rounded,
-                player.shuffleEnabled ? l10n.shuffleDisable : l10n.shuffleEnable,
+                player.shuffleEnabled
+                    ? l10n.shuffleDisable
+                    : l10n.shuffleEnable,
                 enabled ? player.toggleShuffle : null,
                 active: player.shuffleEnabled,
               ),
@@ -182,9 +192,7 @@ class _Transport extends StatelessWidget {
             const SizedBox(width: 10),
             PlayCircle(
               playing: player.playing,
-              size: 36,
-              color: colors.text,
-              foreground: colors.panel,
+              size: 42,
               onPressed: enabled ? player.toggle : null,
             ),
             const SizedBox(width: 10),
@@ -256,8 +264,8 @@ class _Progress extends StatelessWidget {
       child: ValueListenableBuilder<Duration>(
         valueListenable: player.positionListenable,
         builder: (context, position, _) => Row(children: [
-          time(track == null ? '' : formatTime(position),
-              Alignment.centerRight),
+          time(
+              track == null ? '' : formatTime(position), Alignment.centerRight),
           Expanded(
             child: SlimSlider(
               value: total <= 0 ? 0 : position.inMilliseconds / total,
@@ -306,16 +314,14 @@ class _Tools extends StatelessWidget {
         );
     return Row(mainAxisAlignment: MainAxisAlignment.end, children: [
       if (!compact) ...[
-        if (track != null && track.isAudiobook)
-          _SpeedMenu(player: player),
+        if (track != null && track.isAudiobook) _SpeedMenu(player: player),
         IconButton(
           tooltip: l10n.sleepTimer,
           iconSize: 19,
           constraints: const BoxConstraints.tightFor(width: 34, height: 36),
           padding: EdgeInsets.zero,
           color: player.sleepTimerActive ? colors.accent : colors.muted,
-          onPressed:
-              track == null ? null : () => showSleepTimerSheet(context),
+          onPressed: track == null ? null : () => showSleepTimerSheet(context),
           icon: Icon(player.sleepTimerActive
               ? Icons.bedtime_rounded
               : Icons.bedtime_outlined),

@@ -9,9 +9,13 @@ class ArtworkScheme extends StatefulWidget {
     super.key,
     required this.artworkUri,
     required this.builder,
+    this.faithful = false,
   });
 
   final String? artworkUri;
+
+  /// Keeps the artwork's own saturation instead of softening it.
+  final bool faithful;
   final Widget Function(BuildContext context, ColorScheme? scheme) builder;
 
   @override
@@ -39,7 +43,7 @@ class _ArtworkSchemeState extends State<ArtworkScheme> {
   Future<void> _resolve() async {
     final uri = widget.artworkUri;
     final brightness = Theme.of(context).brightness;
-    final key = uri == null ? null : '$uri|${brightness.name}';
+    final key = uri == null ? null : '$uri|${brightness.name}|${widget.faithful}';
     if (key == _key) return;
     _key = key;
     if (uri == null || key == null) {
@@ -59,6 +63,9 @@ class _ArtworkSchemeState extends State<ArtworkScheme> {
           height: 96,
         ),
         brightness: brightness,
+        dynamicSchemeVariant: widget.faithful
+            ? DynamicSchemeVariant.fidelity
+            : DynamicSchemeVariant.tonalSpot,
       );
       if (_cache.length >= 64) _cache.remove(_cache.keys.first);
       _cache[key] = scheme;

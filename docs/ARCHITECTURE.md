@@ -33,7 +33,7 @@ lib/
 │   ├── remote_audio_metadata_service.dart
 │   └── server_profile_service.dart
 ├── screens/
-│   ├── desktop/ (navigation, coquille, barre latérale, lecteur, panneau, pages, tableau)
+│   ├── desktop/ (navigation, coquille, thème et ambiance, barre latérale, lecteur, panneau, pages, tableau)
 │   ├── home_screen.dart
 │   ├── library_screen.dart
 │   ├── now_playing_screen.dart

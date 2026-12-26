@@ -2,7 +2,9 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:just_audio_background/just_audio_background.dart';
 import 'package:provider/provider.dart';
@@ -31,6 +33,12 @@ import 'l10n/l10n.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  LicenseRegistry.addLicense(() async* {
+    yield LicenseEntryWithLineBreaks(
+      const ['Bricolage Grotesque'],
+      await rootBundle.loadString('assets/fonts/OFL.txt'),
+    );
+  });
   final appearanceSettings = AppearanceSettingsService();
   final appearance = AppearanceProvider(
     appearanceSettings,

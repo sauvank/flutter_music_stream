@@ -87,8 +87,7 @@ class _DesktopSidebarState extends State<DesktopSidebar> {
         build = (i) {
           final book = index.books[i];
           return _Entry(
-            page:
-                DesktopPage(DesktopView.audiobook, LibraryIndex.bookId(book)),
+            page: DesktopPage(DesktopView.audiobook, LibraryIndex.bookId(book)),
             current: navigator.page,
             expanded: expanded,
             title: book.title,
@@ -131,6 +130,7 @@ class _DesktopSidebarState extends State<DesktopSidebar> {
                     cover: const CollectionCover(
                       tracks: [],
                       size: 44,
+                      seed: 'a',
                       icon: Icons.music_note_rounded,
                     ),
                   ),
@@ -223,7 +223,7 @@ class _DesktopSidebarState extends State<DesktopSidebar> {
             l10n.navLibrary,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+            style: displayStyle(20),
           ),
         ),
         add,
@@ -299,7 +299,12 @@ class _PlaylistEntry extends StatelessWidget {
         title: playlist.name,
         subtitle: '${l10n.kindPlaylist} · ${l10n.trackCount(tracks.length)}',
         tracks: tracks,
-        cover: CollectionCover(tracks: tracks, size: 44, mosaic: true),
+        cover: CollectionCover(
+          tracks: tracks,
+          size: 44,
+          mosaic: true,
+          seed: playlist.name,
+        ),
       ),
     );
   }
@@ -336,13 +341,13 @@ class _Entry extends StatelessWidget {
       child: Material(
         color: selected ? colors.selected : Colors.transparent,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(6),
+          borderRadius: BorderRadius.circular(10),
           side: highlighted
               ? BorderSide(color: colors.accent, width: 2)
               : BorderSide.none,
         ),
         child: InkWell(
-          borderRadius: BorderRadius.circular(6),
+          borderRadius: BorderRadius.circular(10),
           hoverColor: colors.hover,
           onTap: () => context.read<DesktopNavigator>().go(page),
           child: Padding(
@@ -371,8 +376,7 @@ class _Entry extends StatelessWidget {
                             subtitle,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style:
-                                TextStyle(fontSize: 13, color: colors.muted),
+                            style: TextStyle(fontSize: 13, color: colors.muted),
                           ),
                         ],
                       ),
@@ -411,7 +415,7 @@ class DesktopChip extends StatelessWidget {
       button: true,
       selected: selected,
       child: Material(
-        color: selected ? colors.text : colors.raised,
+        color: selected ? colors.accent : colors.fill,
         borderRadius: BorderRadius.circular(16),
         child: InkWell(
           onTap: onTap,
@@ -424,7 +428,7 @@ class DesktopChip extends StatelessWidget {
               style: TextStyle(
                 fontSize: 13,
                 height: 1.3,
-                color: selected ? colors.panel : colors.text,
+                color: selected ? colors.onAccent : colors.text,
               ),
             ),
           ),
