@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -10,6 +9,7 @@ import '../models/music_track.dart';
 import '../providers/library_provider.dart';
 import '../providers/player_provider.dart';
 import '../services/audio_output_service.dart';
+import '../widgets/artwork_scheme.dart';
 import '../widgets/audio_visualizer.dart';
 import '../widgets/track_artwork.dart';
 import 'lyrics_sheet.dart';
@@ -107,11 +107,7 @@ class NowPlayingScreen extends StatelessWidget {
                             color: player.sleepTimerActive
                                 ? Theme.of(context).colorScheme.primary
                                 : null,
-                            onPressed: () => showModalBottomSheet<void>(
-                              context: context,
-                              showDragHandle: true,
-                              builder: (_) => const _SleepTimerSheet(),
-                            ),
+                            onPressed: () => showSleepTimerSheet(context),
                             icon: Icon(player.sleepTimerActive
                                 ? Icons.bedtime_rounded
                                 : Icons.bedtime_outlined),
@@ -459,7 +455,6 @@ class NowPlayingScreen extends StatelessWidget {
   }
 }
 
-/// Tints Now Playing and its controls with colors drawn from the artwork.
 class _PlayButton extends StatelessWidget {
   const _PlayButton({required this.player});
   final PlayerProvider player;
@@ -572,7 +567,7 @@ class _AudiobookPanel extends StatelessWidget {
             final left = bookTotal - heard;
             final percent =
                 bookTotal > 0 ? (heard * 100 / bookTotal).floor() : 0;
-            final title = index >= 0 ? _chapterTitle(chapters[index]) : null;
+            final title = index >= 0 ? chapterTitle(chapters[index]) : null;
             return Column(
               children: [
                 if (index >= 0)
@@ -692,7 +687,7 @@ class _AudiobookPanel extends StatelessWidget {
           spacing: 10,
           runSpacing: 8,
           children: [
-            _SpeedButton(player: player),
+            SpeedButton(player: player),
             if (track.chapters.isNotEmpty)
               OutlinedButton.icon(
                 onPressed: () => _showChapters(context),
@@ -708,7 +703,7 @@ class _AudiobookPanel extends StatelessWidget {
 
 /// A chapter's own title, or null when it only repeats its number
 /// ("Chapitre 5", "Track 05"), which the position line already shows.
-String? _chapterTitle(TrackChapter chapter) {
+String? chapterTitle(TrackChapter chapter) {
   final title = chapter.title.trim();
   final generic = RegExp(
     r'^(chapitre|chapter|chap\.?|ch\.?|partie|part|piste|track)?\s*0*\d+$',
@@ -717,8 +712,8 @@ String? _chapterTitle(TrackChapter chapter) {
   return title.isEmpty || generic.hasMatch(title) ? null : title;
 }
 
-class _SpeedButton extends StatelessWidget {
-  const _SpeedButton({required this.player});
+class SpeedButton extends StatelessWidget {
+  const SpeedButton({super.key, required this.player});
   final PlayerProvider player;
 
   static const speeds = [0.75, 1.0, 1.1, 1.25, 1.5, 1.75, 2.0];
@@ -778,7 +773,7 @@ class _ChaptersSheet extends StatelessWidget {
                 ? Icon(Icons.graphic_eq_rounded, color: colors.primary)
                 : Text('${index + 1}'),
             title: Text(
-              _chapterTitle(chapter) ?? context.l10n.chapterDefault(index + 1),
+              chapterTitle(chapter) ?? context.l10n.chapterDefault(index + 1),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
             ),
@@ -794,93 +789,41 @@ class _ChaptersSheet extends StatelessWidget {
   }
 }
 
-class _ArtworkTint extends StatefulWidget {
+/// Tints Now Playing and its controls with colors drawn from the artwork.
+class _ArtworkTint extends StatelessWidget {
   const _ArtworkTint({required this.track, required this.child});
   final MusicTrack track;
   final Widget child;
 
   @override
-  State<_ArtworkTint> createState() => _ArtworkTintState();
-}
-
-class _ArtworkTintState extends State<_ArtworkTint> {
-  // Extraction takes a few dozen milliseconds; replays reuse the result.
-  static final _cache = <String, ColorScheme>{};
-  ColorScheme? _scheme;
-  String? _key;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _resolve();
-  }
-
-  @override
-  void didUpdateWidget(_ArtworkTint oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.track.artworkUri != widget.track.artworkUri) _resolve();
-  }
-
-  Future<void> _resolve() async {
-    final uri = widget.track.artworkUri;
-    final brightness = Theme.of(context).brightness;
-    final key = uri == null ? null : '$uri|${brightness.name}';
-    if (key == _key) return;
-    _key = key;
-    if (uri == null || key == null) {
-      _scheme = null;
-      return;
-    }
-    final cached = _cache[key];
-    if (cached != null) {
-      _scheme = cached;
-      return;
-    }
-    try {
-      final scheme = await ColorScheme.fromImageProvider(
-        provider: ResizeImage(
-          FileImage(File.fromUri(Uri.parse(uri))),
-          width: 96,
-          height: 96,
-        ),
-        brightness: brightness,
-      );
-      if (_cache.length >= 64) _cache.remove(_cache.keys.first);
-      _cache[key] = scheme;
-      if (mounted && _key == key) setState(() => _scheme = scheme);
-    } catch (_) {
-      // Unreadable artwork keeps the app colors.
-      if (mounted && _key == key) setState(() => _scheme = null);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = _scheme;
-    final tint = scheme == null
-        ? Colors.transparent
-        : scheme.primaryContainer.withValues(
-            alpha: theme.brightness == Brightness.dark ? .45 : .6,
+  Widget build(BuildContext context) => ArtworkScheme(
+        artworkUri: track.artworkUri,
+        builder: (context, scheme) {
+          final theme = Theme.of(context);
+          final tint = scheme == null
+              ? Colors.transparent
+              : scheme.primaryContainer.withValues(
+                  alpha: theme.brightness == Brightness.dark ? .45 : .6,
+                );
+          return AnimatedContainer(
+            duration: const Duration(milliseconds: 600),
+            curve: Curves.easeOut,
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [tint, tint.withValues(alpha: 0)],
+                stops: const [0, .8],
+              ),
+            ),
+            child: AnimatedTheme(
+              duration: const Duration(milliseconds: 600),
+              data: theme.copyWith(colorScheme: scheme ?? theme.colorScheme),
+              child: child,
+            ),
           );
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 600),
-      curve: Curves.easeOut,
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [tint, tint.withValues(alpha: 0)],
-          stops: const [0, .8],
-        ),
-      ),
-      child: AnimatedTheme(
-        duration: const Duration(milliseconds: 600),
-        data: theme.copyWith(colorScheme: scheme ?? theme.colorScheme),
-        child: widget.child,
-      ),
-    );
-  }
+        },
+      );
 }
 
 class _SleepTimerLabel extends StatefulWidget {
@@ -927,6 +870,13 @@ class _SleepTimerLabelState extends State<_SleepTimerLabel> {
     );
   }
 }
+
+Future<void> showSleepTimerSheet(BuildContext context) =>
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (_) => const _SleepTimerSheet(),
+    );
 
 class _SleepTimerSheet extends StatelessWidget {
   const _SleepTimerSheet();

@@ -1885,4 +1885,76 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get navHome => 'Home';
+
+  @override
+  String get navBack => 'Go back';
+
+  @override
+  String get navForward => 'Go forward';
+
+  @override
+  String get libraryCollapse => 'Collapse your library';
+
+  @override
+  String get libraryExpand => 'Expand your library';
+
+  @override
+  String get libraryAdd => 'Create or import';
+
+  @override
+  String get columnTitle => 'Title';
+
+  @override
+  String get columnAlbum => 'Album';
+
+  @override
+  String get columnAdded => 'Date added';
+
+  @override
+  String get columnDuration => 'Duration';
+
+  @override
+  String get kindAlbum => 'Album';
+
+  @override
+  String get kindArtist => 'Artist';
+
+  @override
+  String get kindGenre => 'Genre';
+
+  @override
+  String get kindPlaylist => 'Playlist';
+
+  @override
+  String get kindAudiobook => 'Audiobook';
+
+  @override
+  String get mute => 'Mute';
+
+  @override
+  String get unmute => 'Unmute';
+
+  @override
+  String get queue => 'Queue';
+
+  @override
+  String get nowPlayingView => 'Now playing';
+
+  @override
+  String get closePanel => 'Close panel';
+
+  @override
+  String get deleteFromLibrary => 'Delete from library';
+
+  @override
+  String get searchPrompt => 'Search for a track, artist, album or playlist.';
+
+  @override
+  String get collectionGone => 'There is nothing here any more.';
+
+  @override
+  String get sidebarNoPlaylists => 'Your playlists will appear here.';
 }

@@ -299,6 +299,13 @@ class PlayerProvider extends ChangeNotifier {
   List<MusicTrack> get queue => List.unmodifiable(_queue);
   int? get currentIndex => _player.currentIndex;
 
+  /// Whether the queue holds exactly the tracks [ids], in any order: an album
+  /// or playlist is what plays only then, not when it shares one track.
+  bool isPlayingFrom(Set<String> ids) =>
+      ids.contains(_current?.id) &&
+      _queue.length == ids.length &&
+      _queue.every((track) => ids.contains(track.id));
+
   /// When the sleep timer pauses playback, or null without a timed sleep.
   DateTime? get sleepAt => _sleepAt;
   bool get sleepAtTrackEnd => _sleepAtTrackEnd;

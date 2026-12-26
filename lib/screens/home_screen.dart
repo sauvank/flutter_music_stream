@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -13,6 +14,8 @@ import '../widgets/audiobook_position_gate.dart';
 import '../providers/player_provider.dart';
 import '../providers/server_provider.dart';
 import '../widgets/track_artwork.dart';
+import 'desktop/desktop_navigation.dart';
+import 'desktop/desktop_shell.dart';
 import 'library_screen.dart';
 import 'now_playing_screen.dart';
 import 'servers_screen.dart';
@@ -44,6 +47,8 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   final _library = GlobalKey<LibraryScreenState>();
+  final _desktop = DesktopNavigator();
+  bool _showsDesktop = false;
   int _index = 0;
   // Visited tabs, most recent last, so back returns where the user was.
   final List<int> _visited = [];
@@ -146,12 +151,26 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     _player.unsupportedFormat.removeListener(_explainUnsupportedFormat);
     HomeScreen._nowPlayingRequests.removeListener(_showNowPlaying);
     HomeScreen._serversRequests.removeListener(_showServers);
+    _desktop.dispose();
     super.dispose();
   }
 
-  void _showNowPlaying() => _select(2);
+  void _showNowPlaying() => _showsDesktop
+      ? _desktop.showPanel(DesktopPanel.nowPlaying)
+      : _select(2);
 
-  void _showServers() => _select(1);
+  void _showServers() => _showsDesktop
+      ? _desktop.go(const DesktopPage(DesktopView.servers))
+      : _select(1);
+
+  /// Computers get their own window layout; tablets keep the touch one.
+  static bool get _isComputer => switch (defaultTargetPlatform) {
+        TargetPlatform.windows ||
+        TargetPlatform.linux ||
+        TargetPlatform.macOS =>
+          true,
+        _ => false,
+      };
 
   void _select(int value) {
     if (value == _index) return;
@@ -226,9 +245,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           systemNavigationBarContrastEnforced: false,
         ),
         child: LayoutBuilder(
-          builder: (context, constraints) => constraints.maxWidth >= 840
-              ? _wideLayout(context, screens, dark)
-              : _compactLayout(context, screens, dark),
+          builder: (context, constraints) {
+            final wide = constraints.maxWidth >= 840;
+            _showsDesktop = wide && _isComputer;
+            if (_showsDesktop) return DesktopShell(navigator: _desktop);
+            return wide
+                ? _wideLayout(context, screens, dark)
+                : _compactLayout(context, screens, dark);
+          },
         ),
       ),
     );
@@ -324,7 +348,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     List<Widget> screens,
     bool dark,
   ) =>
-      _DesktopShortcuts(
+      DesktopShortcuts(
           child: Scaffold(
         backgroundColor: Colors.transparent,
         body: _Background(
@@ -423,50 +447,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           ),
         ),
       ));
-}
-
-/// Keyboard control for desktop windows: space plays or pauses, the arrows
-/// seek by 10 seconds, and Ctrl+arrows change track. Text fields keep their
-/// own keys because shortcuts only fire when nothing editable has focus.
-class _DesktopShortcuts extends StatelessWidget {
-  const _DesktopShortcuts({required this.child});
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final player = context.read<PlayerProvider>();
-    bool typing() =>
-        FocusManager.instance.primaryFocus?.context
-            ?.findAncestorWidgetOfExactType<EditableText>() !=
-        null;
-    void seekBy(int seconds) {
-      final target = player.position + Duration(seconds: seconds);
-      player.seek(target < Duration.zero ? Duration.zero : target);
-    }
-
-    return CallbackShortcuts(
-      bindings: {
-        const SingleActivator(LogicalKeyboardKey.space): () {
-          if (!typing()) player.toggle();
-        },
-        const SingleActivator(LogicalKeyboardKey.arrowRight): () {
-          if (!typing()) seekBy(10);
-        },
-        const SingleActivator(LogicalKeyboardKey.arrowLeft): () {
-          if (!typing()) seekBy(-10);
-        },
-        const SingleActivator(LogicalKeyboardKey.arrowRight, control: true):
-            player.next,
-        const SingleActivator(LogicalKeyboardKey.arrowLeft, control: true):
-            player.previous,
-        const SingleActivator(LogicalKeyboardKey.mediaPlayPause): player.toggle,
-        const SingleActivator(LogicalKeyboardKey.mediaTrackNext): player.next,
-        const SingleActivator(LogicalKeyboardKey.mediaTrackPrevious):
-            player.previous,
-      },
-      child: Focus(autofocus: true, child: child),
-    );
-  }
 }
 
 class _Background extends StatelessWidget {

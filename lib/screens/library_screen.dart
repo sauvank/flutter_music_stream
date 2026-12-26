@@ -11,6 +11,7 @@ import '../providers/library_provider.dart';
 import '../providers/player_provider.dart';
 import '../widgets/audiobook_position_gate.dart';
 import '../widgets/track_artwork.dart';
+import 'desktop/desktop_navigation.dart';
 import 'home_screen.dart';
 import '../widgets/import_music_sheet.dart';
 import '../l10n/l10n.dart';
@@ -184,7 +185,7 @@ class LibraryScreenState extends State<LibraryScreen> {
                     library.isImporting ||
                     library.isDeleting
                 ? null
-                : () => _confirmDeleteDownloads(context),
+                : () => confirmDeleteDownloads(context),
           ),
         ),
         SliverPadding(
@@ -292,7 +293,7 @@ class LibraryScreenState extends State<LibraryScreen> {
                 title: context.l10n.yourPlaylists,
                 detail: context.l10n.playlistCount(library.playlists.length),
                 action: FilledButton.tonalIcon(
-                  onPressed: () => _createPlaylist(context),
+                  onPressed: () => createPlaylistDialog(context),
                   icon: const Icon(Icons.add_rounded),
                   label: Text(context.l10n.create),
                 ),
@@ -302,7 +303,7 @@ class LibraryScreenState extends State<LibraryScreen> {
           if (library.playlists.isEmpty)
             SliverFillRemaining(
               hasScrollBody: false,
-              child: _EmptyPlaylists(onCreate: () => _createPlaylist(context)),
+              child: _EmptyPlaylists(onCreate: () => createPlaylistDialog(context)),
             )
           else if (library.matchingPlaylists.isEmpty)
             const SliverFillRemaining(
@@ -788,7 +789,7 @@ class _RecentAlbums extends StatelessWidget {
             : (tracks
                 .where((track) => track.album == group.first.album)
                 .toList()
-              ..sort(_albumOrder)),
+              ..sort(albumOrder)),
     ];
     final latest = [for (final group in entries) ...group];
     return Column(
@@ -877,7 +878,7 @@ class _RecentAlbums extends StatelessWidget {
   }
 }
 
-int _albumOrder(MusicTrack a, MusicTrack b) {
+int albumOrder(MusicTrack a, MusicTrack b) {
   final disc = (a.discNumber ?? 0).compareTo(b.discNumber ?? 0);
   if (disc != 0) return disc;
   final number = (a.trackNumber ?? 0).compareTo(b.trackNumber ?? 0);
@@ -1118,6 +1119,11 @@ class _CollectionCard extends StatelessWidget {
 
 /// Opens the list of every library track by [artist], ready to play.
 void showArtistTracks(BuildContext context, String artist) {
+  final desktop = context.read<DesktopNavigator?>();
+  if (desktop != null) {
+    desktop.go(DesktopPage(DesktopView.artist, artist));
+    return;
+  }
   final tracks = context
       .read<LibraryProvider>()
       .allTracks
@@ -1429,17 +1435,17 @@ class _PlaylistScreenState extends State<_PlaylistScreen> {
               else ...[
                 IconButton(
                   tooltip: context.l10n.addTracks,
-                  onPressed: () => _selectTracks(context, playlist),
+                  onPressed: () => selectPlaylistTracks(context, playlist),
                   icon: const Icon(Icons.playlist_add_rounded),
                 ),
                 PopupMenuButton<String>(
                   onSelected: (action) async {
                     if (action == 'edit') {
-                      await _editPlaylist(context, playlist);
+                      await editPlaylistDialog(context, playlist);
                     } else if (action == 'reorder') {
                       setState(() => _reordering = true);
                     } else if (action == 'delete' &&
-                        await _confirmDelete(context, playlist.name)) {
+                        await confirmDeletePlaylist(context, playlist.name)) {
                       if (!context.mounted) return;
                       await context
                           .read<LibraryProvider>()
@@ -1479,7 +1485,7 @@ class _PlaylistScreenState extends State<_PlaylistScreen> {
             SliverFillRemaining(
               hasScrollBody: false,
               child:
-                  _EmptyPlaylist(onAdd: () => _selectTracks(context, playlist)),
+                  _EmptyPlaylist(onAdd: () => selectPlaylistTracks(context, playlist)),
             )
           else if (reordering) ...[
             SliverPadding(
@@ -1950,7 +1956,7 @@ class _SelectionBar extends StatelessWidget {
                               .selectAll(visible.map((track) => track.id))
                           : _run(
                               context,
-                              (tracks) => _confirmDeleteTracks(context, tracks),
+                              (tracks) => confirmDeleteTracks(context, tracks),
                             ),
                       itemBuilder: (_) => [
                         if (visible
@@ -2218,7 +2224,7 @@ class _TrackTileState extends State<_TrackTile> {
       ),
       onDismissed: (_) {
         HapticFeedback.mediumImpact();
-        _removeFromPlaylist(context, playlistId, track);
+        removeFromPlaylist(context, playlistId, track);
       },
       child: tile,
     );
@@ -2243,24 +2249,24 @@ class _TrackTileState extends State<_TrackTile> {
     } else if (action == 'add') {
       await showAddToPlaylistSheet(context, [track]);
     } else if (action == 'remove') {
-      await _removeFromPlaylist(context, widget.playlistId!, track);
+      await removeFromPlaylist(context, widget.playlistId!, track);
     } else if (action == 'album') {
       final tracks = context
           .read<LibraryProvider>()
           .allTracks
           .where((item) => item.album == track.album)
           .toList()
-        ..sort(_albumOrder);
+        ..sort(albumOrder);
       _openCollection(context, track.album, tracks);
     } else if (action == 'artist') {
       showArtistTracks(context, track.artist);
     } else if (action == 'delete') {
-      await _confirmDeleteTracks(context, [track]);
+      await confirmDeleteTracks(context, [track]);
     }
   }
 }
 
-Future<void> _removeFromPlaylist(
+Future<void> removeFromPlaylist(
   BuildContext context,
   String playlistId,
   MusicTrack track,
@@ -2354,13 +2360,13 @@ String _duration(int milliseconds) {
   return '${value.inMinutes}:$seconds';
 }
 
-Future<void> _createPlaylist(BuildContext context) async {
+Future<void> createPlaylistDialog(BuildContext context) async {
   final name = await _askForName(context, title: context.l10n.newPlaylist);
   if (name == null || !context.mounted) return;
   await context.read<LibraryProvider>().createPlaylist(name);
 }
 
-Future<void> _editPlaylist(
+Future<void> editPlaylistDialog(
   BuildContext context,
   MusicPlaylist playlist,
 ) async {
@@ -2480,7 +2486,7 @@ Future<String?> _askForName(
   );
 }
 
-Future<void> _confirmDeleteDownloads(BuildContext context) async {
+Future<void> confirmDeleteDownloads(BuildContext context) async {
   final library = context.read<LibraryProvider>();
   final downloads = library.downloadedTracks;
   final unknown = library.unknownSourceTracks;
@@ -2511,7 +2517,7 @@ Future<void> _confirmDeleteDownloads(BuildContext context) async {
     if (choice == null || !context.mounted) return;
     includeUnknown = choice == 'all';
   }
-  await _confirmDeleteTracks(
+  await confirmDeleteTracks(
     context,
     [...downloads, if (includeUnknown) ...unknown],
     bulk: true,
@@ -2519,7 +2525,7 @@ Future<void> _confirmDeleteDownloads(BuildContext context) async {
   );
 }
 
-Future<bool> _confirmDeleteTracks(
+Future<bool> confirmDeleteTracks(
   BuildContext context,
   Iterable<MusicTrack> tracks, {
   bool bulk = false,
@@ -2571,7 +2577,7 @@ Future<bool> _confirmDeleteTracks(
   }
 }
 
-Future<bool> _confirmDelete(BuildContext context, String name) async =>
+Future<bool> confirmDeletePlaylist(BuildContext context, String name) async =>
     await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -2689,17 +2695,25 @@ Future<bool> showAddToPlaylistSheet(
   return added ?? false;
 }
 
-Future<void> _selectTracks(
+Future<void> selectPlaylistTracks(
   BuildContext context,
   MusicPlaylist playlist,
 ) async {
   final library = context.read<LibraryProvider>();
-  final result = await Navigator.of(context).push<List<String>>(
-    MaterialPageRoute(
-      fullscreenDialog: true,
-      builder: (_) => _TrackPickerScreen(playlist: playlist),
-    ),
-  );
+  final picker = _TrackPickerScreen(playlist: playlist);
+  // A desktop window keeps its shell around the picker.
+  final picked = context.read<DesktopNavigator?>() != null
+      ? showDialog<List<String>>(
+          context: context,
+          builder: (_) => Dialog(
+            clipBehavior: Clip.antiAlias,
+            child: SizedBox(width: 720, height: 680, child: picker),
+          ),
+        )
+      : Navigator.of(context).push<List<String>>(
+          MaterialPageRoute(fullscreenDialog: true, builder: (_) => picker),
+        );
+  final result = await picked;
   if (result == null || !context.mounted) return;
   final before = playlist.trackIds.toSet();
   final after = result.toSet();
@@ -2760,7 +2774,7 @@ class _TrackPickerScreenState extends State<_TrackPickerScreen> {
         albums.putIfAbsent(track.album, () => []).add(track);
       }
       for (final group in albums.values) {
-        group.sort(_albumOrder);
+        group.sort(albumOrder);
       }
     }
     final albumEntries = albums.entries.toList()

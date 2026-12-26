@@ -3037,6 +3037,150 @@ abstract class AppLocalizations {
   /// In fr, this message translates to:
   /// **'{count, plural, one{Ajouter {count}} other{Ajouter {count}}}'**
   String pickerAdd(int count);
+
+  /// No description provided for @navHome.
+  ///
+  /// In fr, this message translates to:
+  /// **'Accueil'**
+  String get navHome;
+
+  /// No description provided for @navBack.
+  ///
+  /// In fr, this message translates to:
+  /// **'Page précédente'**
+  String get navBack;
+
+  /// No description provided for @navForward.
+  ///
+  /// In fr, this message translates to:
+  /// **'Page suivante'**
+  String get navForward;
+
+  /// No description provided for @libraryCollapse.
+  ///
+  /// In fr, this message translates to:
+  /// **'Réduire la bibliothèque'**
+  String get libraryCollapse;
+
+  /// No description provided for @libraryExpand.
+  ///
+  /// In fr, this message translates to:
+  /// **'Agrandir la bibliothèque'**
+  String get libraryExpand;
+
+  /// No description provided for @libraryAdd.
+  ///
+  /// In fr, this message translates to:
+  /// **'Créer ou importer'**
+  String get libraryAdd;
+
+  /// No description provided for @columnTitle.
+  ///
+  /// In fr, this message translates to:
+  /// **'Titre'**
+  String get columnTitle;
+
+  /// No description provided for @columnAlbum.
+  ///
+  /// In fr, this message translates to:
+  /// **'Album'**
+  String get columnAlbum;
+
+  /// No description provided for @columnAdded.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ajouté le'**
+  String get columnAdded;
+
+  /// No description provided for @columnDuration.
+  ///
+  /// In fr, this message translates to:
+  /// **'Durée'**
+  String get columnDuration;
+
+  /// No description provided for @kindAlbum.
+  ///
+  /// In fr, this message translates to:
+  /// **'Album'**
+  String get kindAlbum;
+
+  /// No description provided for @kindArtist.
+  ///
+  /// In fr, this message translates to:
+  /// **'Artiste'**
+  String get kindArtist;
+
+  /// No description provided for @kindGenre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Genre'**
+  String get kindGenre;
+
+  /// No description provided for @kindPlaylist.
+  ///
+  /// In fr, this message translates to:
+  /// **'Playlist'**
+  String get kindPlaylist;
+
+  /// No description provided for @kindAudiobook.
+  ///
+  /// In fr, this message translates to:
+  /// **'Livre audio'**
+  String get kindAudiobook;
+
+  /// No description provided for @mute.
+  ///
+  /// In fr, this message translates to:
+  /// **'Couper le son'**
+  String get mute;
+
+  /// No description provided for @unmute.
+  ///
+  /// In fr, this message translates to:
+  /// **'Rétablir le son'**
+  String get unmute;
+
+  /// No description provided for @queue.
+  ///
+  /// In fr, this message translates to:
+  /// **'File d’attente'**
+  String get queue;
+
+  /// No description provided for @nowPlayingView.
+  ///
+  /// In fr, this message translates to:
+  /// **'En cours de lecture'**
+  String get nowPlayingView;
+
+  /// No description provided for @closePanel.
+  ///
+  /// In fr, this message translates to:
+  /// **'Fermer le panneau'**
+  String get closePanel;
+
+  /// No description provided for @deleteFromLibrary.
+  ///
+  /// In fr, this message translates to:
+  /// **'Supprimer de la bibliothèque'**
+  String get deleteFromLibrary;
+
+  /// No description provided for @searchPrompt.
+  ///
+  /// In fr, this message translates to:
+  /// **'Cherchez un titre, un artiste, un album ou une playlist.'**
+  String get searchPrompt;
+
+  /// No description provided for @collectionGone.
+  ///
+  /// In fr, this message translates to:
+  /// **'Il n’y a plus rien ici.'**
+  String get collectionGone;
+
+  /// No description provided for @sidebarNoPlaylists.
+  ///
+  /// In fr, this message translates to:
+  /// **'Vos playlists apparaîtront ici.'**
+  String get sidebarNoPlaylists;
 }
 
 class _AppLocalizationsDelegate

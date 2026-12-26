@@ -159,6 +159,9 @@ class LibraryProvider extends ChangeNotifier {
   static bool matchesQuery(String value, String query) =>
       _fold(value).contains(_fold(query));
 
+  /// Accent- and case-insensitive key, for ordering names.
+  static String sortKey(String value) => _fold(value);
+
   static String _fold(String value) {
     final lower = value.trim().toLowerCase();
     final buffer = StringBuffer();
