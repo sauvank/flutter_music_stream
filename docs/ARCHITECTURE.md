@@ -31,7 +31,9 @@ lib/
 │   ├── playlist_service.dart
 │   ├── remote_server_service.dart
 │   ├── remote_audio_metadata_service.dart
-│   └── server_profile_service.dart
+│   ├── server_matcher.dart
+│   ├── server_profile_service.dart
+│   └── stream_relay.dart
 ├── screens/
 │   ├── desktop/ (navigation, coquille, thème et ambiance, barre latérale, lecteur, panneau, pages, tableau)
 │   ├── home_screen.dart
@@ -50,6 +52,10 @@ lib/
 Les gros index sont sérialisés dans un isolate et les écritures successives sont ordonnées. La progression de lecture, sauvegardée toutes les cinq secondes, est écrite dans une petite table séparée (`music_positions_v1`) plutôt que de réencoder tout l’index; elle est replacée sur les pistes au chargement et effacée par la sauvegarde complète suivante. `LibraryProvider` mémorise ses vues dérivées (filtre, historique, index par identifiant) jusqu’à la prochaine notification. `PlayerProvider` publie les ticks de position via `positionListenable` sans notifier ses écouteurs, si bien que seuls la barre du mini-lecteur, le curseur de lecture et les paroles synchronisées se reconstruisent en continu. L'écran ne calcule l'historique et les groupes que pour l'onglet actif. Les URI de morceaux téléchargés sont conservées dans un ensemble partagé pour les indicateurs des dossiers distants; le décodeur des pochettes reçoit la taille affichée lorsqu'elle est connue.
 
 L’écran de bibliothèque possède une sélection multiple locale (`_TrackSelection`) : un appui long sélectionne un morceau, la barre flottante propose lecture suivante, ajout à la file, ajout groupé à une playlist en une seule écriture et suppression, et le retour système quitte la sélection. Hors de cet écran (collections, playlists), l’appui long ouvre le menu d’options du morceau. La lecture aléatoire mélange une copie de la liste et désactive le mode aléatoire natif afin que la file affichée corresponde à l’ordre d’écoute. L’import local traite chaque fichier indépendamment : un échec n’interrompt pas la sélection, et `LibraryProvider.importProgress` alimente la barre de progression avant le bilan affiché en fin d’import. L’écran Lecture lit l’état favori dans `LibraryProvider`, car la file conserve des instantanés des pistes. La suppression d’un profil serveur demande une confirmation. `LibraryProvider` trie la vue « Tous les morceaux » avec des clés sans accents précalculées (titre, artiste puis album, album, ou date d’ajout), départage par disque et numéro de piste, et mémorise le choix dans `SharedPreferences`.
+
+Sur ordinateur, `ServerLibrary` liste les serveurs au lancement et à chaque changement de profil, puis `LibraryProvider.adoptServerFiles` rapproche la liste de la bibliothèque : `server_matcher.dart` relie les pistes sans adresse serveur (titre + album ou artiste, numéro dans le dossier, puis rang dans l’import ; un doute n’est jamais relié), les copies disparues passent en streaming avec leur id, les fichiers inconnus deviennent des pistes devinées d’après leur chemin puis complétées par leurs tags, un fichier à la fois. Une liste vide, en échec ou amputée de plus d’un cinquième ne retire rien. Supprimer une copie qui existe encore sur le serveur la rend au streaming.
+
+Sous Windows, les flux passent par `StreamRelay` (boucle locale, adresse à jeton aléatoire, uniquement les fichiers qu’il a annoncés). `PatientFetcher` y sert d’abord le titre demandé, ouvre les connexions une par une, réessaie et reprend un transfert coupé. `PlayerProvider.insistsOnPlaying` répète l’appel de lecture que `just_audio_windows` peut perdre, et `unavailable` signale un titre injoignable. `ServerProvider.headersFor` n’envoie un mot de passe qu’au serveur et au dossier de son profil.
 
 L’écoute distante construit une file complète : le bouton d’un fichier lit le dossier courant à partir de ce morceau, et « Lire le dossier » réutilise l’inventaire récursif mis en cache par `ServerProvider`, trié par chemin. `PlayerProvider.playRemoteQueue` remplace chaque fichier déjà importé par sa piste locale (via `LibraryProvider.trackForSourceUri`) et n’ajoute les en-têtes d’authentification qu’aux sources distantes. Le FTP reste exclu de l’écoute directe.
 

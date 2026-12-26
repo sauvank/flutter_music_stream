@@ -50,7 +50,10 @@
 
 ## En cours
 
-- [ ] Valider la lecture audio réelle dans l’interface PC sous Windows (affichage vérifié avec une vraie bibliothèque).
+- [x] PC : bibliothèque en streaming depuis les serveurs, téléchargement à la demande.
+- [ ] Valider sous Windows la version finale du relais avec le vrai serveur (interrompu par une panne de son stockage le 2026-12-26) : démarrage, titre suivant, refus signalé, téléchargement puis retrait d’une copie.
+- [ ] Réduire le délai de démarrage en streaming (3 à 10 s mesurées, le serveur mettant environ 3 s par requête).
+- [ ] Faire correspondre les pistes en streaming (`remote:`) à la même musique du téléphone pour la synchro.
 - [ ] Signaler les morceaux d’une playlist absents de l’appareil : une playlist synchronisée depuis un téléphone s’affiche « 0 morceau » sur PC.
 
 - [ ] Compléter le test des gros téléchargements avec le catalogue réel (fichiers longs/pochettes), une coupure réseau et un arrêt du processus pendant le lot; préserver les données Play.

@@ -1,5 +1,11 @@
 # Historique
 
+## 2026-12-26 — PC : streaming d’abord
+
+- Sur ordinateur, la bibliothèque suit les serveurs WebDAV/HTTP : tout s’écoute en streaming, chaque titre ou collection peut être téléchargé, et une copie locale retirée sans perdre favoris ni playlists. « Actualiser depuis le serveur » dans le menu + ; les nouveaux fichiers apparaissent seuls au lancement.
+- Les morceaux dont la copie locale a disparu sont rattachés à leur fichier serveur (tags, chemin, ordre d’import).
+- Correctifs Windows : un appui sur lecture pouvait se perdre pendant l’ouverture du fichier ; une requête refusée par le serveur faisait jouer un autre titre. Un relais local réessaie et reprend les transferts ; un titre injoignable est signalé.
+
 ## 2026-12-26 — Interface PC
 
 - Nouvelle fenêtre pour ordinateur, proche de Spotify aux couleurs de MusicStream : bibliothèque latérale repliable, accueil avec raccourcis, pages teintées par la pochette, tableau de morceaux triable, panneau lecture/file/paroles et lecteur complet en bas.

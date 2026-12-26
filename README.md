@@ -35,6 +35,7 @@ La version Android prend en charge Android 7.0 (API 24) et versions ultérieures
 - suppression des téléchargements serveur depuis le menu d’un morceau ou globalement depuis la bibliothèque ;
 - détection à la demande des nouveaux albums d’un serveur, après création d’une référence locale ;
 - écoute directe d’un morceau ou d’un dossier distant (récursif, dans l’ordre des chemins) avant son téléchargement ; les morceaux déjà importés sont lus depuis le téléphone ;
+- sur ordinateur, bibliothèque alimentée par les serveurs WebDAV/HTTP : tout s’écoute en streaming, le téléchargement reste proposé par titre ou par collection ;
 - proposition de mise à jour Android au lancement selon la disponibilité signalée par Google Play, avec lien vers la boutique et choix « Plus tard » ;
 - thèmes clair et sombre Material 3.
 
