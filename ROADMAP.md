@@ -46,7 +46,11 @@
 - [x] Activation adaptée au compte : confirmation lors de la création de la phrase secrète, saisie unique pour déchiffrer un compte existant.
 - [x] Synchronisation optimisée : pas d’écriture distante à vide, relance progressive hors ligne, historique partagé chiffré, compteurs d’écoutes par appareil, horloges logiques et déverrouillage PC par QR protégé.
 
+- [x] Interface PC dédiée (Windows, Linux, macOS) : bibliothèque latérale, accueil, pages d’album, d’artiste et de playlist, tableau triable avec sélection multiple et glisser-déposer, panneau de lecture et lecteur en bas.
+
 ## En cours
+
+- [ ] Valider l’interface PC sous Windows avec une vraie bibliothèque et une lecture audio réelle (testée sous Linux sans moteur audio).
 
 - [ ] Compléter le test des gros téléchargements avec le catalogue réel (fichiers longs/pochettes), une coupure réseau et un arrêt du processus pendant le lot; préserver les données Play.
 - [ ] Revue UI petit écran : débordement des commandes Lecture à 320 px repéré; correctif différé pendant la priorité stabilité des téléchargements.

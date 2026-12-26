@@ -6,6 +6,7 @@ Le lecteur Android conserve `just_audio`/Media3 et ses commandes système. Le mo
 lib/
 ├── main.dart
 ├── l10n/ (app_fr.arb, app_en.arb, l10n.dart, generated/)
+├── models/library_index.dart
 ├── models/music_playlist.dart
 ├── models/music_track.dart
 ├── models/lyrics_document.dart
@@ -32,6 +33,7 @@ lib/
 │   ├── remote_audio_metadata_service.dart
 │   └── server_profile_service.dart
 ├── screens/
+│   ├── desktop/ (navigation, coquille, barre latérale, lecteur, panneau, pages, tableau)
 │   ├── home_screen.dart
 │   ├── library_screen.dart
 │   ├── now_playing_screen.dart
@@ -53,7 +55,7 @@ L’écoute distante construit une file complète : le bouton d’un fichier lit
 
 La suppression des téléchargements retire aussi leurs fichiers privés, pochettes et références de playlists; les imports locaux ne sont pas inclus dans l’action globale. Les anciennes pistes sans origine marquée demandent un choix explicite.
 
-`HomeScreen` porte le fond, le mini-lecteur et la navigation commune. Il mémorise les onglets visités pour que le retour système revienne au précédent, après avoir laissé le navigateur de serveur remonter d’un dossier et la bibliothèque quitter sa sélection. Le mini-lecteur accepte un glissement horizontal pour changer de morceau et vertical pour ouvrir Lecture; l’onglet Serveurs affiche le nombre de téléchargements actifs. Il utilise une barre flottante compacte sur téléphone et un `NavigationRail` sur les fenêtres d’au moins 840 pixels logiques. Les écrans Bibliothèque, Serveurs, Lecture et Réglages partagent les mêmes surfaces arrondies, dégradés, titres expressifs et marges réservées aux contrôles persistants.
+`HomeScreen` porte le fond, le mini-lecteur et la navigation commune. Il mémorise les onglets visités pour que le retour système revienne au précédent, après avoir laissé le navigateur de serveur remonter d’un dossier et la bibliothèque quitter sa sélection. Le mini-lecteur accepte un glissement horizontal pour changer de morceau et vertical pour ouvrir Lecture; l’onglet Serveurs affiche le nombre de téléchargements actifs. Il utilise une barre flottante compacte sur téléphone et un `NavigationRail` sur les tablettes d’au moins 840 pixels logiques. Sur Windows, Linux et macOS à partir de cette largeur, il laisse la place à `DesktopShell` (`lib/screens/desktop/`) : recherche en haut, bibliothèque à gauche, page au centre, morceau en cours, file ou paroles à droite, lecteur en bas. `DesktopNavigator` porte l’historique des pages, la recherche et les panneaux; il appartient à `HomeScreen` et survit donc au redimensionnement. Les pages lisent `LibraryIndex`, vues calculées à la demande sur toute la bibliothèque sans dépendre de `LibraryProvider.query` ni du filtre favoris, qui restent propres à l’écran mobile. Serveurs et Réglages réutilisent les écrans mobiles. Les écrans Bibliothèque, Serveurs, Lecture et Réglages partagent les mêmes surfaces arrondies, dégradés, titres expressifs et marges réservées aux contrôles persistants.
 
 `PlayerProvider` centralise la file `just_audio` et les commandes de lecture. Sa liste de `MusicTrack` reste synchronisée avec la playlist mutable native pour insérer, ajouter, déplacer ou retirer une source sans reconstruire la lecture en cours. L’action « Lire ensuite » désactive l’aléatoire avant insertion afin que la prochaine piste soit déterministe. Le provider réalise aussi les fondus applicatifs par paliers de volume annulables afin qu’une commande rapide remplace proprement la précédente. `PlaybackSettingsService` persiste leur durée et le volume applicatif dans `SharedPreferences`; ce volume devient la cible des fondus. L’historique ne compte que les petits deltas continus de position pendant une lecture active et valide une écoute après 30 secondes au plus, ou à mi-parcours pour un titre court, ce qui exclut les simples sauts. Les commandes multimédias système restent gérées directement par `just_audio_background`.
 

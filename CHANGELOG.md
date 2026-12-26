@@ -1,5 +1,11 @@
 # Historique
 
+## 2026-12-26 — Interface PC
+
+- Nouvelle fenêtre pour ordinateur, proche de Spotify aux couleurs de MusicStream : bibliothèque latérale repliable, accueil avec raccourcis, pages teintées par la pochette, tableau de morceaux triable, panneau lecture/file/paroles et lecteur complet en bas.
+- Souris : clic pour sélectionner (Ctrl/Maj pour plusieurs), double clic pour lire, clic droit pour le menu, glisser vers une playlist, molette sur le volume, boutons précédent/suivant.
+- Clavier : Ctrl+K ou Ctrl+F pour chercher, Alt+flèches pour naviguer. Correction : l’espace et les flèches n’atteignaient pas les champs de texte sur ordinateur.
+
 ## Modifications récentes
 
 - Correctifs après relecture du lecteur, de la synchro et des serveurs :
