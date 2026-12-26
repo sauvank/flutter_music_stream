@@ -535,5 +535,15 @@
   "deleteFromLibrary": "Delete from library",
   "searchPrompt": "Search for a track, artist, album or playlist.",
   "collectionGone": "There is nothing here any more.",
-  "sidebarNoPlaylists": "Your playlists will appear here."
+  "sidebarNoPlaylists": "Your playlists will appear here.",
+  "serverRefresh": "Refresh from the server",
+  "serverRefreshing": "Reading the server…",
+  "serverRefreshFailed": "Server out of reach: the library was not refreshed.",
+  "connectServer": "Connect a server",
+  "emptyDesktopBody": "Connect a server: all its music shows up here and streams, with nothing to download.",
+  "keepOnComputer": "Download to this computer",
+  "onThisComputer": "Downloaded to this computer",
+  "removeFromComputer": "Remove from this computer",
+  "removedFromComputer": "{count, plural, one{Copy removed. The track still streams.} other{{count} copies removed. The tracks still stream.}}",
+  "trackUnavailable": "“{title}” is out of reach: no copy on this computer and no answer from the server."
 }

@@ -1957,4 +1957,46 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sidebarNoPlaylists => 'Your playlists will appear here.';
+
+  @override
+  String get serverRefresh => 'Refresh from the server';
+
+  @override
+  String get serverRefreshing => 'Reading the server…';
+
+  @override
+  String get serverRefreshFailed =>
+      'Server out of reach: the library was not refreshed.';
+
+  @override
+  String get connectServer => 'Connect a server';
+
+  @override
+  String get emptyDesktopBody =>
+      'Connect a server: all its music shows up here and streams, with nothing to download.';
+
+  @override
+  String get keepOnComputer => 'Download to this computer';
+
+  @override
+  String get onThisComputer => 'Downloaded to this computer';
+
+  @override
+  String get removeFromComputer => 'Remove from this computer';
+
+  @override
+  String removedFromComputer(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count copies removed. The tracks still stream.',
+      one: 'Copy removed. The track still streams.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String trackUnavailable(String title) {
+    return '“$title” is out of reach: no copy on this computer and no answer from the server.';
+  }
 }

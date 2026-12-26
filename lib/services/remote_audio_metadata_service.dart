@@ -111,6 +111,7 @@ class RemoteAudioMetadataService {
         artist: metadata.artist ?? fallback.artist,
         album: metadata.album,
         artworkPath: artworkPath,
+        tags: metadata,
       );
     } catch (error) {
       debugPrint(

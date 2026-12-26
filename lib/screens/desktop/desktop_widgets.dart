@@ -161,6 +161,7 @@ class PlayCircle extends StatelessWidget {
     super.key,
     required this.onPressed,
     this.playing = false,
+    this.loading = false,
     this.size = 48,
     this.color,
     this.foreground,
@@ -168,6 +169,9 @@ class PlayCircle extends StatelessWidget {
 
   final VoidCallback? onPressed;
   final bool playing;
+
+  /// Rings the button while the server has yet to answer.
+  final bool loading;
   final double size;
   final Color? color;
   final Color? foreground;
@@ -175,7 +179,7 @@ class PlayCircle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = DesktopColors.of(context);
-    return IconButton(
+    final button = IconButton(
       tooltip: playing ? context.l10n.actionPause : context.l10n.actionPlay,
       onPressed: onPressed,
       padding: EdgeInsets.zero,
@@ -191,6 +195,19 @@ class PlayCircle extends StatelessWidget {
       iconSize: size * .58,
       icon: Icon(playing ? Icons.pause_rounded : Icons.play_arrow_rounded),
     );
+    if (!loading) return button;
+    return Stack(alignment: Alignment.center, children: [
+      button,
+      IgnorePointer(
+        child: SizedBox.square(
+          dimension: size - 4,
+          child: CircularProgressIndicator(
+            strokeWidth: 2.5,
+            color: foreground ?? colors.onAccent,
+          ),
+        ),
+      ),
+    ]);
   }
 }
 

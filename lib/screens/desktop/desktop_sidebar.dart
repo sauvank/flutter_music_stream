@@ -6,6 +6,8 @@ import '../../models/library_index.dart';
 import '../../models/music_playlist.dart';
 import '../../models/music_track.dart';
 import '../../providers/library_provider.dart';
+import '../../providers/server_library.dart';
+import '../../providers/server_provider.dart';
 import '../../widgets/import_music_sheet.dart';
 import '../library_screen.dart';
 import 'desktop_navigation.dart';
@@ -163,7 +165,11 @@ class _DesktopSidebarState extends State<DesktopSidebar> {
             ],
           ),
         ),
-        if (library.isImporting) _ImportProgress(library.importProgress),
+        if (library.isImporting)
+          _Working(progress: library.importProgress)
+        else if (context
+            .select<ServerLibrary, bool>((server) => server.refreshing))
+          _Working(label: l10n.serverRefreshing),
       ],
     );
   }
@@ -193,6 +199,11 @@ class _DesktopSidebarState extends State<DesktopSidebar> {
           value: () => createPlaylistDialog(context),
           child: _MenuLabel(Icons.queue_music_rounded, l10n.newPlaylist),
         ),
+        if (context.read<ServerProvider>().profiles.isNotEmpty)
+          PopupMenuItem(
+            value: () => _refreshServers(context),
+            child: _MenuLabel(Icons.cloud_sync_outlined, l10n.serverRefresh),
+          ),
         PopupMenuItem(
           value: () => showMusicImportSheet(context),
           enabled: !busy,
@@ -252,6 +263,14 @@ class _DesktopSidebarState extends State<DesktopSidebar> {
             ),
       ]),
     );
+  }
+}
+
+Future<void> _refreshServers(BuildContext context) async {
+  final messenger = ScaffoldMessenger.of(context);
+  final failed = context.l10n.serverRefreshFailed;
+  if (!await context.read<ServerLibrary>().refresh()) {
+    messenger.showSnackBar(SnackBar(content: Text(failed)));
   }
 }
 
@@ -438,8 +457,9 @@ class DesktopChip extends StatelessWidget {
   }
 }
 
-class _ImportProgress extends StatelessWidget {
-  const _ImportProgress(this.progress);
+class _Working extends StatelessWidget {
+  const _Working({this.progress, this.label});
+  final String? label;
   final ({int completed, int total})? progress;
 
   @override
@@ -454,7 +474,7 @@ class _ImportProgress extends StatelessWidget {
           Text(
             known
                 ? context.l10n.importProgress(value.completed, value.total)
-                : context.l10n.importing,
+                : label ?? context.l10n.importing,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(fontSize: 12),

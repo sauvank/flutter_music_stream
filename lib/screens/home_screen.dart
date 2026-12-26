@@ -60,7 +60,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     HomeScreen._nowPlayingRequests.addListener(_showNowPlaying);
     HomeScreen._serversRequests.addListener(_showServers);
     _player = context.read<PlayerProvider>()
-      ..unsupportedFormat.addListener(_explainUnsupportedFormat);
+      ..unsupportedFormat.addListener(_explainUnsupportedFormat)
+      ..unavailable.addListener(_explainUnavailable);
     if (Platform.isAndroid) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _offerUpdate());
     }
@@ -145,10 +146,22 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       ));
   }
 
+  void _explainUnavailable() {
+    final track = _player.unavailable.value;
+    if (track == null || !mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text(context.l10n.trackUnavailable(track.title)),
+        duration: const Duration(seconds: 6),
+      ));
+  }
+
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _player.unsupportedFormat.removeListener(_explainUnsupportedFormat);
+    _player.unavailable.removeListener(_explainUnavailable);
     HomeScreen._nowPlayingRequests.removeListener(_showNowPlaying);
     HomeScreen._serversRequests.removeListener(_showServers);
     _desktop.dispose();

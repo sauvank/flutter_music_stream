@@ -7,9 +7,11 @@ import '../models/audiobook.dart';
 import '../models/music_playlist.dart';
 import '../models/music_track.dart';
 import '../models/remote_audio_entry.dart';
+import '../services/audio_metadata_service.dart';
 import '../services/device_media_service.dart';
 import '../services/library_service.dart';
 import '../services/playlist_service.dart';
+import '../services/server_matcher.dart';
 import '../services/sync/sync_journal.dart';
 import '../services/sync/sync_payload.dart';
 
@@ -305,8 +307,8 @@ class LibraryProvider extends ChangeNotifier {
               for (final track in known.values)
                 if (duplicate(track) &&
                     !track.favorite &&
-                    !_playlists.any((playlist) =>
-                        playlist.trackIds.contains(track.id)))
+                    !_playlists.any(
+                        (playlist) => playlist.trackIds.contains(track.id)))
                   track.id,
             };
       if (files.isNotEmpty && !_hiddenDeviceUris.every(found.contains)) {
@@ -422,6 +424,151 @@ class LibraryProvider extends ChangeNotifier {
     _refreshDownloadedSourceUris();
     await _service.saveSourceAliases(_sourceAliases);
     notifyListeners();
+  }
+
+  /// On a computer the library follows the servers: a track without a copy
+  /// here streams, and giving up a copy keeps the track.
+  bool streamsFromServers = false;
+
+  /// Makes the library reflect [files], everything the server at [root]
+  /// holds: tracks whose copy is gone stream from it, unknown files join as
+  /// streams, and streams it no longer has leave.
+  Future<void> adoptServerFiles(Uri root, List<RemoteAudioEntry> files) async {
+    // An empty answer more likely means trouble than an emptied server.
+    if (files.isEmpty) return;
+    final missing = await _service.missingFiles(List.of(_tracks));
+    final byUri = {for (final file in files) file.uri.toString(): file};
+    final known = <String>{
+      ..._sourceAliases.keys,
+      for (final track in _tracks)
+        if (track.sourceUri != null) track.sourceUri!,
+    };
+    final matched = await compute(
+      (input) => matchServerFiles(input.$1, input.$2),
+      (
+        [
+          for (final track in _tracks)
+            if (track.sourceUri == null &&
+                track.source != MusicSource.deviceMedia)
+              track,
+        ],
+        [
+          for (final file in files)
+            if (!known.contains(file.uri.toString())) file,
+        ],
+      ),
+    );
+    // The library may have changed meanwhile: everything below is applied at
+    // once, to its state of now.
+    var changed = false;
+    for (var index = 0; index < _tracks.length; index++) {
+      final track = _tracks[index];
+      final source = track.sourceUri ?? matched[track.id]?.uri.toString();
+      if (source == null || !byUri.containsKey(source) || track.isStream) {
+        continue;
+      }
+      final gone = missing.contains(track.id);
+      if (!gone && track.sourceUri != null) continue;
+      _tracks[index] = track.copyWith(
+        uri: gone ? source : null,
+        source: gone ? MusicSource.serverStream : null,
+        sourceUri: source,
+      );
+      changed = true;
+    }
+    final present = <String>{
+      ..._sourceAliases.keys,
+      for (final track in _tracks)
+        if (track.sourceUri != null) track.sourceUri!,
+    };
+    final now = DateTime.now().toUtc();
+    for (final file in files) {
+      if (!present.add(file.uri.toString())) continue;
+      _tracks.add(trackFromServerFile(file, now));
+      changed = true;
+    }
+    final prefix = root.toString();
+    final left = {
+      for (final track in _tracks)
+        if (track.isStream &&
+            track.uri.startsWith(prefix) &&
+            !byUri.containsKey(track.uri))
+          track.id,
+    };
+    // A whole part missing means a disk or drive gone from the server, not
+    // a tidy-up: favourites and playlists must survive it.
+    final streams = _tracks
+        .where((track) => track.isStream && track.uri.startsWith(prefix))
+        .length;
+    if (left.length > 20 && left.length * 5 > streams) left.clear();
+    if (left.isNotEmpty) await _forgetTracks(left);
+    if (!changed && left.isEmpty) return;
+    _invalidateViews();
+    _refreshDownloadedSourceUris();
+    await _service.save(_tracks);
+    notifyListeners();
+  }
+
+  /// Completes streamed tracks with the tags read from their server.
+  Future<void> describeStreams(Map<String, AudioMetadata> tags) async {
+    for (final entry in tags.entries) {
+      final track = _byId[entry.key];
+      if (track == null || !track.isStream) continue;
+      final described = await _service.describe(track, entry.value);
+      final index = _tracks.indexWhere((item) => item.id == entry.key);
+      if (index == -1 || !_tracks[index].isStream) continue;
+      final now = _tracks[index];
+      // Played or liked while its tags were being read.
+      _tracks[index] = described.copyWith(
+        favorite: now.favorite,
+        lastPositionMs: now.lastPositionMs,
+        lastPlayedAt: now.lastPlayedAt,
+        playCount: now.playCount,
+      );
+    }
+    await _service.save(_tracks);
+    notifyListeners();
+  }
+
+  /// Deletes the copies of [ids] kept here; the tracks go on streaming.
+  Future<int> releaseDownloads(Iterable<String> ids) async {
+    var released = 0;
+    for (final id in ids.toSet()) {
+      final track = _byId[id];
+      if (track == null || !track.isReleasable) continue;
+      await _service.deleteAudio(track);
+      final index = _tracks.indexWhere((item) => item.id == id);
+      if (index == -1) continue;
+      _tracks[index] = _streamOf(_tracks[index]);
+      released++;
+    }
+    if (released == 0) return 0;
+    _sourceAliases.removeWhere((_, id) => ids.contains(id));
+    _invalidateViews();
+    _refreshDownloadedSourceUris();
+    await _service.saveSourceAliases(_sourceAliases);
+    await _service.save(_tracks);
+    notifyListeners();
+    return released;
+  }
+
+  static MusicTrack _streamOf(MusicTrack track) => track.copyWith(
+        uri: track.sourceUri,
+        source: MusicSource.serverStream,
+      );
+
+  /// Gives the streamed track of the same file the copy just downloaded.
+  bool _adoptDownload(MusicTrack copy) {
+    final index = _tracks.indexWhere((track) =>
+        track.isStream &&
+        (track.sourceUri == copy.sourceUri || track.id == copy.id));
+    if (index == -1) return false;
+    _tracks[index] = _tracks[index].copyWith(
+      uri: copy.uri,
+      source: MusicSource.serverDownload,
+      sourceUri: copy.sourceUri,
+    );
+    return true;
   }
 
   bool? isFavorite(String id) => _byId[id]?.favorite;
@@ -619,6 +766,21 @@ class LibraryProvider extends ChangeNotifier {
   /// hidden: their files belong to the phone and later scans skip them.
   Future<int> deleteTracks(Iterable<String> ids) async {
     if (isDeleting || isImporting) return 0;
+    if (streamsFromServers) {
+      final all = ids.toSet();
+      final kept = {
+        for (final id in all)
+          if (_byId[id]?.isReleasable ?? false) id,
+      };
+      final released = await releaseDownloads(kept);
+      // A streamed track has no file to delete, and the next refresh would
+      // bring it back.
+      ids = all
+          .difference(kept)
+          .where((id) => _byId[id]?.isStream != true)
+          .toList();
+      if (ids.isEmpty) return released;
+    }
     isDeleting = true;
     notifyListeners();
     final removedIds = <String>{};
@@ -949,6 +1111,13 @@ class LibraryProvider extends ChangeNotifier {
       originalName: originalName,
       sourceUri: sourceUri,
     );
+    if (_adoptDownload(track)) {
+      _invalidateViews();
+      _refreshDownloadedSourceUris();
+      await _service.save(_tracks);
+      notifyListeners();
+      return true;
+    }
     if (_addNewTracks([track]) == 0) {
       await _rememberSourceAlias(track.sourceUri, track.id);
       return false;

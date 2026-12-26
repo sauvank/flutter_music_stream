@@ -7,6 +7,7 @@ import 'package:just_audio/just_audio.dart';
 
 import '../models/music_track.dart';
 import '../services/audio_codec_support.dart';
+import '../services/stream_relay.dart';
 
 class PlayerProvider extends ChangeNotifier {
   PlayerProvider({
@@ -19,6 +20,10 @@ class PlayerProvider extends ChangeNotifier {
     this.onNowPlayingChanged,
     this.onQueueChanged,
     this.onAudiobookSpeedChanged,
+    this.headersFor,
+    this.isAvailable,
+    this.relay,
+    this.insistsOnPlaying = false,
     double audiobookSpeed = 1,
     Duration fadeDuration = const Duration(milliseconds: 500),
     double volume = 1,
@@ -82,14 +87,16 @@ class PlayerProvider extends ChangeNotifier {
     _subscriptions.add(_player.loopModeStream.listen((_) => notifyListeners()));
     _subscriptions
         .add(_player.shuffleModeEnabledStream.listen((_) => notifyListeners()));
+    relay?.fetcher.onRefused = _onRefused;
     _subscriptions.add(_player.currentIndexStream.listen((index) {
       // Loading a restored queue first reports index 0; ignore it so the
       // saved current track is not overwritten.
       final expected = _restoreIndex ?? _pendingRestore?.index;
       if (expected != null && index != expected) return;
+      if (_wantedIndex != null && index != _wantedIndex) return;
       if (_sleepAtTrackEnd && _reachedTrackEnd) {
         _cancelSleepTimer();
-        unawaited(_player.pause().then((_) => _player.seek(Duration.zero)));
+        unawaited(_pause().then((_) => _player.seek(Duration.zero)));
       }
       final previous = _current;
       final ended = _reachedTrackEnd;
@@ -131,11 +138,35 @@ class PlayerProvider extends ChangeNotifier {
     if (!_isFlac(track) || await _codecSupport.canDecodeFlac()) return true;
     if (_isDisposed) return false;
     _fadeOperation++;
-    await _player.pause();
+    await _pause();
     await _player.setVolume(_volume);
     unsupportedFormat.value = track;
     return false;
   }
+
+  /// Credentials to stream a track that is not a local file.
+  final Map<String, String> Function(Uri uri)? headersFor;
+
+  /// Carries the streams of a player that cannot cope with refusals.
+  final StreamRelay? relay;
+
+  /// Whether the file of a track can still be reached.
+  final Future<bool> Function(MusicTrack track)? isAvailable;
+
+  /// just_audio_windows reports "paused" while it opens a file. When that
+  /// lands during a call to play, just_audio takes it for a pause and never
+  /// passes the call on: it has to be repeated.
+  final bool insistsOnPlaying;
+  int _playRequest = 0;
+
+  /// The place in the queue asked for, until it plays: a Windows player
+  /// refused a track falls back on another one.
+  int? _wantedIndex;
+  bool _starting = false;
+
+  /// Set when a track could not be played because its file or server is out
+  /// of reach, so the UI can say so.
+  final ValueNotifier<MusicTrack?> unavailable = ValueNotifier(null);
 
   final AudioPlayer _player;
   final AudioCodecSupport _codecSupport;
@@ -279,7 +310,14 @@ class PlayerProvider extends ChangeNotifier {
     return seekToChapter(index + 1);
   }
 
-  bool get playing => _player.playing;
+  bool get playing => _player.playing || _starting;
+
+  /// Asked to play, but waiting for the file or the server.
+  bool get loading =>
+      _starting ||
+      _player.playing &&
+          (_player.processingState == ProcessingState.loading ||
+              _player.processingState == ProcessingState.buffering);
 
   /// Android audio session of the player, which the visualizer attaches to.
   Stream<int?> get audioSessionIdStream =>
@@ -351,11 +389,11 @@ class PlayerProvider extends ChangeNotifier {
     notifyListeners();
     if (!_player.playing) return;
     if (!fade) {
-      await _player.pause();
+      await _pause();
       return;
     }
     if (await _fadeTo(0, duration: const Duration(seconds: 8))) {
-      await _player.pause();
+      await _pause();
       await _player.setVolume(_volume);
     }
   }
@@ -390,12 +428,31 @@ class PlayerProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Reloads a restored queue that has not played yet when its tracks have
+  /// moved, from a lost copy to the server for one.
+  void relocateRestored(MusicTrack? Function(String id) find) {
+    if (_pendingRestore == null || _starting || _player.playing) return;
+    final tracks = [for (final track in _queue) find(track.id) ?? track];
+    final moved = [
+      for (var i = 0; i < tracks.length; i++)
+        if (tracks[i].uri != _queue[i].uri) i,
+    ].isNotEmpty;
+    if (!moved) return;
+    final id = _current?.id;
+    _pendingRestore = null;
+    _queue = [];
+    unawaited(restoreQueue(tracks, id).catchError((Object error) {
+      debugPrint('Queue relocation failed: ${error.runtimeType}');
+    }));
+  }
+
   /// Lands a restored queue on its saved track and position before anything
   /// plays or moves; afterwards the player behaves as for any other queue.
   Future<void> _applyPendingRestore() async {
     final pending = _pendingRestore;
     if (pending == null) return;
     _pendingRestore = null;
+    if (_current case final track?) _want(track, pending.index);
     _restoreIndex = pending.index;
     try {
       if (_player.processingState == ProcessingState.idle) {
@@ -446,15 +503,29 @@ class PlayerProvider extends ChangeNotifier {
       }
     }
     final startIndex = library.indexWhere((item) => item.id == track.id);
-    _queue = List.of(library);
-    _queueRevision++;
-    final sources = library.map(_audioSource).toList();
-    await _player.setAudioSources(
-      sources,
-      initialIndex: startIndex < 0 ? 0 : startIndex,
-      initialPosition: _openingPosition(track),
-      preload: true,
-    );
+    final queue = library;
+    // The server may take seconds: the track shows up at once.
+    var request = _playRequest;
+    if (isAvailable != null && await isAvailable!(track)) {
+      request = ++_playRequest;
+      _current = track;
+      _starting = true;
+      notifyListeners();
+    }
+    final ready = await _reach(track, () {
+      _queue = List.of(queue);
+      _queueRevision++;
+      final sources = queue.map(_audioSource).toList();
+      _want(track, startIndex < 0 ? 0 : startIndex);
+      return _player.setAudioSources(
+        sources,
+        initialIndex: startIndex < 0 ? 0 : startIndex,
+        initialPosition: _openingPosition(track),
+        preload: true,
+      );
+    });
+    // Paused, or another track chosen, while the server was answering.
+    if (!ready || request != _playRequest) return;
     _current = track;
     _applySpeed();
     _resetListeningSession(track, force: true);
@@ -543,6 +614,7 @@ class PlayerProvider extends ChangeNotifier {
     await _applyPendingRestore();
     final wasPlaying = _player.playing;
     if (wasPlaying && !await _fadeTo(0)) return;
+    _wantedIndex = null;
     await _player.seek(Duration.zero, index: index);
     _current = _queue[index];
     _announceTrack();
@@ -604,7 +676,7 @@ class PlayerProvider extends ChangeNotifier {
     if (ids.isEmpty || !_queue.any((track) => ids.contains(track.id))) return;
     _fadeOperation++;
     if (_current != null && ids.contains(_current!.id)) {
-      await _player.pause();
+      await _pause();
     }
     for (var index = _queue.length - 1; index >= 0; index--) {
       if (ids.contains(_queue[index].id)) await removeFromQueue(index);
@@ -636,10 +708,17 @@ class PlayerProvider extends ChangeNotifier {
   }
 
   Future<void> toggle() async {
-    await _applyPendingRestore();
+    if (_starting) {
+      await _pause();
+      return;
+    }
+    final restored = _current;
+    if (_pendingRestore != null && restored != null) {
+      if (!await _reach(restored, _applyPendingRestore)) return;
+    }
     if (_player.playing) {
       if (await _fadeTo(0)) {
-        await _player.pause();
+        await _pause();
         await _player.setVolume(_volume);
       }
       return;
@@ -706,23 +785,111 @@ class PlayerProvider extends ChangeNotifier {
   Future<void> next() => _changeTrack(_player.seekToNext);
   Future<void> previous() => _changeTrack(_player.seekToPrevious);
 
+  void _want(MusicTrack track, int index) {
+    final relay = this.relay;
+    if (relay == null || !track.isStream) return;
+    _wantedIndex = index;
+    relay.fetcher.prioritize(Uri.parse(track.uri));
+  }
+
+  void _onRefused(Uri uri) {
+    final track = _current;
+    if (_isDisposed || track == null || track.uri != uri.toString()) return;
+    if (!loading) return;
+    unavailable.value = null;
+    unavailable.value = track;
+    unawaited(_pause());
+  }
+
+  Future<void> _pause() {
+    _wantedIndex = null;
+    _playRequest++;
+    _setStarting(false);
+    return _player.pause();
+  }
+
+  void _setStarting(bool value) {
+    if (_starting == value) return;
+    _starting = value;
+    notifyListeners();
+  }
+
+  void _play() {
+    final request = ++_playRequest;
+    unawaited(_player.play());
+    if (insistsOnPlaying) unawaited(_insist(request));
+  }
+
+  /// Repeats a play call until the position moves, or gives up after a time
+  /// no server should take.
+  Future<void> _insist(int request) async {
+    _setStarting(true);
+    final from = _player.position;
+    final track = _current;
+    for (var attempt = 0; attempt < 120; attempt++) {
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+      if (_isDisposed || request != _playRequest) return;
+      final wanted = _wantedIndex;
+      if (wanted != null && _player.currentIndex != wanted) {
+        // Every two seconds, the time for the player to follow.
+        if (attempt % 8 == 0) unawaited(_player.seek(null, index: wanted));
+        continue;
+      }
+      if (_player.playing && _player.position != from) {
+        _wantedIndex = null;
+        _setStarting(false);
+        return;
+      }
+      if (!_player.playing) unawaited(_player.play());
+    }
+    _setStarting(false);
+    unavailable.value = track;
+    await _pause();
+  }
+
+  /// Runs [load], reporting [track] when neither its file nor its server
+  /// answers.
+  Future<bool> _reach(MusicTrack track, Future<void> Function() load) async {
+    final isAvailable = this.isAvailable;
+    if (isAvailable == null) {
+      await load();
+      return true;
+    }
+    unavailable.value = null;
+    if (await isAvailable(track)) {
+      try {
+        await load();
+        return true;
+      } on PlayerInterruptedException {
+        // Another track was chosen meanwhile.
+        return false;
+      } catch (error) {
+        debugPrint('Playback failed: ${error.runtimeType}');
+      }
+    }
+    _setStarting(false);
+    unavailable.value = track;
+    return false;
+  }
+
   Future<void> _playWithFade() async {
     final track = _current;
     if (track != null && !await _guardFormat(track)) return;
     _fadeOperation++;
     if (_fadeDuration == Duration.zero) {
       await _player.setVolume(_volume);
-      unawaited(_player.play());
+      _play();
       return;
     }
     await _player.setVolume(0);
-    unawaited(_player.play());
+    _play();
     await _fadeTo(_volume);
   }
 
   Future<void> _changeTrack(Future<void> Function() change) async {
     final request = ++_changeRequest;
     await _applyPendingRestore();
+    _wantedIndex = null;
     final wasPlaying = _player.playing;
     if (wasPlaying && !await _fadeTo(0)) {
       // A second quick press took over the fade: both skips count, and the
@@ -761,8 +928,13 @@ class PlayerProvider extends ChangeNotifier {
     Map<String, String> headers = const {},
   }) =>
       AudioSource.uri(
-        Uri.parse(track.uri),
-        headers: headers,
+        relay?.addressOf(Uri.parse(track.uri)) ?? Uri.parse(track.uri),
+        // The relay adds them itself.
+        headers: relay != null
+            ? const {}
+            : headers.isNotEmpty || track.uri.startsWith('file:')
+                ? headers
+                : headersFor?.call(Uri.parse(track.uri)) ?? const {},
         tag: MediaItem(
           id: track.id,
           title: track.title,
@@ -846,6 +1018,7 @@ class PlayerProvider extends ChangeNotifier {
     unawaited(_player.dispose());
     _position.dispose();
     unsupportedFormat.dispose();
+    unavailable.dispose();
     super.dispose();
   }
 }

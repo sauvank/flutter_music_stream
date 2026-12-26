@@ -983,5 +983,17 @@
   "deleteFromLibrary": "Supprimer de la bibliothèque",
   "searchPrompt": "Cherchez un titre, un artiste, un album ou une playlist.",
   "collectionGone": "Il n’y a plus rien ici.",
-  "sidebarNoPlaylists": "Vos playlists apparaîtront ici."
+  "sidebarNoPlaylists": "Vos playlists apparaîtront ici.",
+  "serverRefresh": "Actualiser depuis le serveur",
+  "serverRefreshing": "Lecture du serveur…",
+  "serverRefreshFailed": "Serveur injoignable : la bibliothèque n’a pas été actualisée.",
+  "connectServer": "Connecter un serveur",
+  "emptyDesktopBody": "Connectez un serveur : toute sa musique apparaît ici et s’écoute en streaming, sans rien télécharger.",
+  "keepOnComputer": "Télécharger sur cet ordinateur",
+  "onThisComputer": "Téléchargé sur cet ordinateur",
+  "removeFromComputer": "Retirer de cet ordinateur",
+  "removedFromComputer": "{count, plural, one{Copie retirée. Le morceau reste disponible en streaming.} other{{count} copies retirées. Les morceaux restent disponibles en streaming.}}",
+  "@removedFromComputer": {"placeholders": {"count": {"type": "int"}}},
+  "trackUnavailable": "« {title} » est injoignable : pas de copie sur cet ordinateur et pas de réponse du serveur.",
+  "@trackUnavailable": {"placeholders": {"title": {"type": "String"}}}
 }

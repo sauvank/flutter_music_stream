@@ -1999,4 +1999,47 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get sidebarNoPlaylists => 'Vos playlists apparaîtront ici.';
+
+  @override
+  String get serverRefresh => 'Actualiser depuis le serveur';
+
+  @override
+  String get serverRefreshing => 'Lecture du serveur…';
+
+  @override
+  String get serverRefreshFailed =>
+      'Serveur injoignable : la bibliothèque n’a pas été actualisée.';
+
+  @override
+  String get connectServer => 'Connecter un serveur';
+
+  @override
+  String get emptyDesktopBody =>
+      'Connectez un serveur : toute sa musique apparaît ici et s’écoute en streaming, sans rien télécharger.';
+
+  @override
+  String get keepOnComputer => 'Télécharger sur cet ordinateur';
+
+  @override
+  String get onThisComputer => 'Téléchargé sur cet ordinateur';
+
+  @override
+  String get removeFromComputer => 'Retirer de cet ordinateur';
+
+  @override
+  String removedFromComputer(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count copies retirées. Les morceaux restent disponibles en streaming.',
+      one: 'Copie retirée. Le morceau reste disponible en streaming.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String trackUnavailable(String title) {
+    return '« $title » est injoignable : pas de copie sur cet ordinateur et pas de réponse du serveur.';
+  }
 }

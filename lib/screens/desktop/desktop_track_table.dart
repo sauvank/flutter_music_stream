@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'dart:io' show FileSystemException;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
@@ -7,8 +8,12 @@ import 'package:provider/provider.dart';
 
 import '../../l10n/l10n.dart';
 import '../../models/music_track.dart';
+import '../../models/remote_audio_entry.dart';
+import '../../providers/download_queue_provider.dart';
 import '../../providers/library_provider.dart';
 import '../../providers/player_provider.dart';
+import '../../providers/server_library.dart';
+import '../../providers/server_provider.dart';
 import '../../widgets/audiobook_position_gate.dart';
 import '../../widgets/track_artwork.dart';
 import '../library_screen.dart';
@@ -166,8 +171,8 @@ class _DesktopTrackTableState extends State<DesktopTrackTable> {
           final width = constraints.crossAxisExtent;
           final rows = _rows;
           // Two lines of text, which may be enlarged.
-          final rowHeight = math.max(
-              56.0, 12 + MediaQuery.textScalerOf(context).scale(42));
+          final rowHeight =
+              math.max(56.0, 12 + MediaQuery.textScalerOf(context).scale(42));
           final columns = _Columns(
             album: !widget.albumNumbers && width >= 640,
             added: width >= 860,
@@ -241,6 +246,7 @@ class _Columns {
     required Widget album,
     required Widget added,
     required Widget actions,
+    Widget copy = const SizedBox.shrink(),
     required Widget duration,
   }) =>
       Padding(
@@ -258,6 +264,7 @@ class _Columns {
             Expanded(flex: 2, child: added),
           ],
           const SizedBox(width: 8),
+          SizedBox(width: 36, child: copy),
           SizedBox(width: 36, child: actions),
           SizedBox(
             width: 60,
@@ -298,8 +305,7 @@ class _HeaderDelegate extends SliverPersistentHeaderDelegate {
     final active = sort == column;
     final color = active ? colors.text : colors.muted;
     return Align(
-      alignment:
-          icon == null ? Alignment.centerLeft : Alignment.centerRight,
+      alignment: icon == null ? Alignment.centerLeft : Alignment.centerRight,
       child: InkWell(
         onTap: () => onSort(column),
         borderRadius: BorderRadius.circular(4),
@@ -403,15 +409,13 @@ class _Row extends StatelessWidget {
           padding: EdgeInsets.zero,
           iconSize: 22,
           color: colors.text,
-          onPressed: state.current
-              ? context.read<PlayerProvider>().toggle
-              : onPlay,
+          onPressed:
+              state.current ? context.read<PlayerProvider>().toggle : onPlay,
           icon: Icon(
               state.playing ? Icons.pause_rounded : Icons.play_arrow_rounded),
         );
       } else if (state.playing) {
-        number =
-            Icon(Icons.graphic_eq_rounded, size: 18, color: colors.accent);
+        number = Icon(Icons.graphic_eq_rounded, size: 18, color: colors.accent);
       } else {
         number = Text(
           '${albumNumbers ? track.trackNumber ?? index + 1 : index + 1}',
@@ -460,8 +464,8 @@ class _Row extends StatelessWidget {
                     style: muted,
                     onTap: track.isAudiobook
                         ? null
-                        : () => navigator.go(
-                            DesktopPage(DesktopView.artist, track.artist)),
+                        : () => navigator
+                            .go(DesktopPage(DesktopView.artist, track.artist)),
                   ),
                 ],
               ),
@@ -474,8 +478,8 @@ class _Row extends StatelessWidget {
               style: muted,
               onTap: track.isAudiobook
                   ? null
-                  : () => navigator
-                      .go(DesktopPage(DesktopView.album, track.album)),
+                  : () =>
+                      navigator.go(DesktopPage(DesktopView.album, track.album)),
             ),
           ),
           added: Text(
@@ -499,6 +503,7 @@ class _Row extends StatelessWidget {
                       : Icons.favorite_border_rounded),
                 )
               : const SizedBox.shrink(),
+          copy: _CopyState(track: track, hovered: hovered),
           duration: Text(
             track.durationMs == null
                 ? ''
@@ -559,8 +564,8 @@ class _Row extends StatelessWidget {
                     color: colors.muted,
                     onPressed: () {
                       final box = context.findRenderObject()! as RenderBox;
-                      onMenu(box.localToGlobal(
-                          box.size.bottomLeft(Offset.zero)));
+                      onMenu(
+                          box.localToGlobal(box.size.bottomLeft(Offset.zero)));
                     },
                     icon: const Icon(Icons.more_horiz_rounded),
                   ),
@@ -596,6 +601,86 @@ class _DragLabel extends StatelessWidget {
       );
 }
 
+/// Whether a track has a copy here: a mark when it has, its progress on the
+/// way, and otherwise a button to ask for one under the pointer.
+class _CopyState extends StatelessWidget {
+  const _CopyState({required this.track, required this.hovered});
+  final MusicTrack track;
+  final bool hovered;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = DesktopColors.of(context);
+    final l10n = context.l10n;
+    if (!track.isStream) {
+      if (!track.isReleasable) return const SizedBox.shrink();
+      return Tooltip(
+        message: l10n.onThisComputer,
+        child: Icon(Icons.download_done_rounded, size: 18, color: colors.muted),
+      );
+    }
+    final progress = context.select<DownloadQueueProvider, double?>(
+        (downloads) => downloads.activeProgress(track.uri));
+    if (progress != null) {
+      return Center(
+        child: SizedBox.square(
+          dimension: 16,
+          child: CircularProgressIndicator(
+            strokeWidth: 2,
+            value: progress < 0 ? 0 : progress,
+            color: colors.accent,
+            backgroundColor: colors.selected,
+          ),
+        ),
+      );
+    }
+    if (!hovered) return const SizedBox.shrink();
+    return IconButton(
+      tooltip: l10n.keepOnComputer,
+      padding: EdgeInsets.zero,
+      iconSize: 18,
+      color: colors.muted,
+      onPressed: () => downloadTracks(context, [track]),
+      icon: const Icon(Icons.download_rounded),
+    );
+  }
+}
+
+/// Queues a copy of the streamed ones among [tracks].
+Future<void> downloadTracks(
+  BuildContext context,
+  List<MusicTrack> tracks,
+) async {
+  final l10n = context.l10n;
+  final messenger = ScaffoldMessenger.of(context);
+  final servers = context.read<ServerProvider>();
+  final downloads = context.read<DownloadQueueProvider>();
+  // Tracks may come from several servers, each with its own access.
+  final batches =
+      <String, ({Map<String, String> headers, List<RemoteAudioEntry> files})>{};
+  for (final track in tracks.where((track) => track.isStream)) {
+    final headers = servers.headersFor(Uri.parse(track.uri));
+    batches
+        .putIfAbsent(
+            headers['Authorization'] ?? '', () => (headers: headers, files: []))
+        .files
+        .add(remoteEntryOf(track));
+  }
+  try {
+    var queued = 0;
+    for (final batch in batches.values) {
+      queued += await downloads.enqueueAll(batch.files, headers: batch.headers);
+    }
+    messenger.showSnackBar(SnackBar(
+      content: Text(queued == 0
+          ? l10n.nothingNewToDownload
+          : l10n.downloadingTracks(queued)),
+    ));
+  } catch (_) {
+    messenger.showSnackBar(SnackBar(content: Text(l10n.downloadFailed)));
+  }
+}
+
 /// Everything that can be done with [tracks], at the pointer.
 Future<void> showTrackMenu(
   BuildContext context, {
@@ -609,8 +694,7 @@ Future<void> showTrackMenu(
   final player = context.read<PlayerProvider>();
   final messenger = ScaffoldMessenger.of(context);
   final single = tracks.length == 1 ? tracks.single : null;
-  final overlay =
-      Overlay.of(context).context.findRenderObject()! as RenderBox;
+  final overlay = Overlay.of(context).context.findRenderObject()! as RenderBox;
   PopupMenuItem<String> item(String value, IconData icon, String label) =>
       PopupMenuItem(
         value: value,
@@ -647,8 +731,18 @@ Future<void> showTrackMenu(
         if (single.artist != MusicTrack.unknownArtist)
           item('artist', Icons.person_rounded, l10n.goToArtist),
       ],
-      // Files the app only lists are never deleted.
-      if (tracks.every((track) => track.source != MusicSource.deviceMedia)) ...[
+      if (tracks.any((track) => track.isStream || track.isReleasable))
+        const PopupMenuDivider(),
+      if (tracks.any((track) => track.isStream))
+        item('download', Icons.download_rounded, l10n.keepOnComputer),
+      if (tracks.any((track) => track.isReleasable))
+        item('release', Icons.cloud_outlined, l10n.removeFromComputer),
+      // Files the app only lists are never deleted, and those of a server
+      // would come back.
+      if (tracks.every((track) =>
+          track.source != MusicSource.deviceMedia &&
+          !track.isStream &&
+          !track.isReleasable)) ...[
         const PopupMenuDivider(),
         item('delete', Icons.delete_outline_rounded, l10n.deleteFromLibrary),
       ],
@@ -678,6 +772,19 @@ Future<void> showTrackMenu(
       navigator.go(DesktopPage(DesktopView.album, single!.album));
     case 'artist':
       navigator.go(DesktopPage(DesktopView.artist, single!.artist));
+    case 'download':
+      await downloadTracks(context, tracks);
+    case 'release':
+      try {
+        final count = await context
+            .read<LibraryProvider>()
+            .releaseDownloads([for (final track in tracks) track.id]);
+        messenger.showSnackBar(
+            SnackBar(content: Text(l10n.removedFromComputer(count))));
+      } on FileSystemException {
+        // Windows keeps the file being played locked.
+        messenger.showSnackBar(SnackBar(content: Text(l10n.deleteFailed)));
+      }
     case 'delete':
       await confirmDeleteTracks(context, tracks);
   }

@@ -14,6 +14,7 @@ import 'services/sync/desktop_firebase_options.dart';
 import 'providers/library_provider.dart';
 import 'providers/download_queue_provider.dart';
 import 'providers/player_provider.dart';
+import 'providers/server_library.dart';
 import 'providers/server_provider.dart';
 import 'providers/sync_provider.dart';
 import 'screens/home_screen.dart';
@@ -25,6 +26,7 @@ import 'services/lyrics_service.dart';
 import 'services/playlist_service.dart';
 import 'services/playback_settings_service.dart';
 import 'services/remote_server_service.dart';
+import 'services/stream_relay.dart';
 import 'services/server_profile_service.dart';
 import 'services/sync/sync_account.dart';
 import 'services/sync/sync_remote.dart';
@@ -94,6 +96,27 @@ Future<void> main() async {
     () => downloads.configureNotifications(localizations()),
   );
   await servers.load();
+  // Computers stream; phones keep the copies that work offline.
+  final computer = Platform.isWindows || Platform.isLinux || Platform.isMacOS;
+  library.streamsFromServers = computer;
+  final serverLibrary = ServerLibrary(library, servers);
+  StreamRelay? relay;
+  if (Platform.isWindows) {
+    relay = StreamRelay(servers.headersFor);
+    try {
+      await relay.start();
+    } catch (error) {
+      debugPrint('Stream relay unavailable: ${error.runtimeType}');
+      relay = null;
+    }
+  }
+  if (computer) {
+    try {
+      await servers.loadCredentials();
+    } catch (error) {
+      debugPrint('Server credentials unreadable: ${error.runtimeType}');
+    }
+  }
   final firebaseReady = await _initializeFirebase();
   final sync = SyncProvider(
     SyncService(),
@@ -104,10 +127,13 @@ Future<void> main() async {
   );
   await sync.load();
   sync.startAutoSync();
+  if (computer) serverLibrary.start();
   runApp(MusicStreamApp(
     library: library,
     downloads: downloads,
     servers: servers,
+    serverLibrary: serverLibrary,
+    relay: relay,
     sync: sync,
     appearance: appearance,
     localizations: localizations,
@@ -125,6 +151,8 @@ class MusicStreamApp extends StatelessWidget {
     required this.library,
     required this.downloads,
     required this.servers,
+    required this.serverLibrary,
+    this.relay,
     required this.sync,
     required this.appearance,
     required this.localizations,
@@ -137,6 +165,8 @@ class MusicStreamApp extends StatelessWidget {
   final LibraryProvider library;
   final DownloadQueueProvider downloads;
   final ServerProvider servers;
+  final ServerLibrary serverLibrary;
+  final StreamRelay? relay;
   final SyncProvider sync;
   final AppearanceProvider appearance;
   final AppLocalizations Function() localizations;
@@ -146,8 +176,7 @@ class MusicStreamApp extends StatelessWidget {
   final double audiobookSpeed;
   final ({List<String> trackIds, String? currentId})? savedQueue;
 
-  /// Reloads the last session paused. Streams from servers need their
-  /// credentials, so only tracks still in the library come back.
+  /// Reloads the last session paused, with the tracks still in the library.
   PlayerProvider _restoreQueue(PlayerProvider player) {
     final saved = savedQueue;
     if (saved != null) {
@@ -156,6 +185,10 @@ class MusicStreamApp extends StatelessWidget {
           .catchError((Object error) {
         debugPrint('Queue restore failed: $error');
       }));
+    }
+    if (library.streamsFromServers) {
+      // Tracks found on the server after launch play from there.
+      library.addListener(() => player.relocateRestored(library.trackById));
     }
     return player;
   }
@@ -166,10 +199,21 @@ class MusicStreamApp extends StatelessWidget {
           ChangeNotifierProvider.value(value: library),
           ChangeNotifierProvider.value(value: downloads),
           ChangeNotifierProvider.value(value: servers),
+          ChangeNotifierProvider.value(value: serverLibrary),
           ChangeNotifierProvider.value(value: sync),
           ChangeNotifierProvider.value(value: appearance),
           ChangeNotifierProvider(
             create: (_) => _restoreQueue(PlayerProvider(
+              headersFor: servers.headersFor,
+              relay: relay,
+              isAvailable: !library.streamsFromServers
+                  ? null
+                  : (track) async {
+                      final uri = Uri.parse(track.uri);
+                      return !uri.isScheme('file') ||
+                          await File.fromUri(uri).exists();
+                    },
+              insistsOnPlaying: Platform.isWindows,
               onPositionChanged: library.savePosition,
               onTrackListened: library.recordPlayed,
               onCurrentTrackChanged: (track) async {

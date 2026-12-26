@@ -7,6 +7,7 @@ import 'package:music_reader_app/models/music_track.dart';
 import 'package:music_reader_app/providers/download_queue_provider.dart';
 import 'package:music_reader_app/providers/library_provider.dart';
 import 'package:music_reader_app/providers/player_provider.dart';
+import 'package:music_reader_app/providers/server_library.dart';
 import 'package:music_reader_app/providers/server_provider.dart';
 import 'package:music_reader_app/screens/desktop/desktop_navigation.dart';
 import 'package:music_reader_app/screens/desktop/desktop_shell.dart';
@@ -60,6 +61,7 @@ class DesktopHarness {
         ChangeNotifierProvider<PlayerProvider>.value(value: player),
         ChangeNotifierProvider<DownloadQueueProvider>.value(value: _downloads),
         ChangeNotifierProvider<ServerProvider>.value(value: _servers),
+        ChangeNotifierProvider(create: (_) => ServerLibrary(library, _servers)),
       ],
       child: MaterialApp(
         debugShowCheckedModeBanner: false,

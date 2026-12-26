@@ -1,8 +1,9 @@
 import 'dart:convert';
 
 /// Where a track's file lives: private copies for imports and downloads,
-/// the file in place for [deviceMedia], which the app never deletes.
-enum MusicSource { localImport, serverDownload, deviceMedia }
+/// the file in place for [deviceMedia], which the app never deletes, and only
+/// on the server for [serverStream].
+enum MusicSource { localImport, serverDownload, deviceMedia, serverStream }
 
 /// A chapter marker read from the file, such as an M4B audiobook chapter.
 class TrackChapter {
@@ -68,6 +69,15 @@ class MusicTrack {
   final DateTime addedAt;
   final List<TrackChapter> chapters;
 
+  /// Whether it plays from its server, with no copy here.
+  bool get isStream => source == MusicSource.serverStream;
+
+  /// Whether its copy here can be given up: the server still has the file.
+  bool get isReleasable =>
+      !isStream &&
+      source != MusicSource.deviceMedia &&
+      RegExp('^https?://').hasMatch(sourceUri ?? '');
+
   /// Audiobooks get chapters, a progress bar and spoken-word controls.
   bool get isAudiobook {
     final path = Uri.tryParse(uri)?.path.toLowerCase() ?? '';
@@ -99,6 +109,9 @@ class MusicTrack {
     int? lastPositionMs,
     DateTime? lastPlayedAt,
     int? playCount,
+    String? uri,
+    MusicSource? source,
+    String? sourceUri,
   }) =>
       MusicTrack(
         id: id,
@@ -109,15 +122,15 @@ class MusicTrack {
         artworkUri: artworkUri,
         trackNumber: trackNumber,
         discNumber: discNumber,
-        uri: uri,
+        uri: uri ?? this.uri,
         durationMs: durationMs,
         favorite: favorite ?? this.favorite,
         lastPositionMs: lastPositionMs ?? this.lastPositionMs,
         lastPlayedAt: lastPlayedAt ?? this.lastPlayedAt,
         playCount: playCount ?? this.playCount,
         metadataRead: metadataRead,
-        source: source,
-        sourceUri: sourceUri,
+        source: source ?? this.source,
+        sourceUri: sourceUri ?? this.sourceUri,
         addedAt: addedAt,
         chapters: chapters,
       );
@@ -168,6 +181,7 @@ class MusicTrack {
           'localImport' => MusicSource.localImport,
           'serverDownload' => MusicSource.serverDownload,
           'deviceMedia' => MusicSource.deviceMedia,
+          'serverStream' => MusicSource.serverStream,
           _ => null,
         },
         sourceUri: json['sourceUri'] as String?,

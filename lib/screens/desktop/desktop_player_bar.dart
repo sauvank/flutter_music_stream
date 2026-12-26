@@ -192,6 +192,7 @@ class _Transport extends StatelessWidget {
             const SizedBox(width: 10),
             PlayCircle(
               playing: player.playing,
+              loading: player.loading,
               size: 42,
               onPressed: enabled ? player.toggle : null,
             ),

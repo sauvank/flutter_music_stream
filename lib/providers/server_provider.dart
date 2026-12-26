@@ -284,6 +284,43 @@ class ServerProvider extends ChangeNotifier {
     return '$scheme://$host$portPart$path';
   }
 
+  final Map<String, String> _passwords = {};
+
+  /// Reads the passwords once, so [headersFor] can answer at once.
+  Future<void> loadCredentials() async {
+    for (final profile in profiles.toList()) {
+      _passwords[profile.id] = await _profilesService.readPassword(profile.id);
+    }
+  }
+
+  /// What it takes to read [uri] from one of the saved servers. Credentials
+  /// only ever go to the server and folder they were saved for.
+  Map<String, String> headersFor(Uri uri) {
+    for (final profile in profiles) {
+      final root = rootOf(profile);
+      if (uri.scheme == root.scheme &&
+          uri.host == root.host &&
+          uri.port == root.port &&
+          uri.path.startsWith(root.path) &&
+          !uri.pathSegments.contains('..')) {
+        return remoteService.authorizationHeaders(
+            profile, _passwords[profile.id] ?? '');
+      }
+    }
+    return const {};
+  }
+
+  Uri rootOf(ServerProfile profile) => _normalizedRoot(profile.baseUrl);
+
+  /// Every audio file of [profile].
+  Future<List<RemoteAudioEntry>> allFiles(ServerProfile profile) async =>
+      remoteService.listRecursively(
+        profile,
+        rootOf(profile),
+        await _profilesService.readPassword(profile.id),
+        maximumEntries: 100000,
+      );
+
   Future<String> passwordFor(ServerProfile profile) =>
       _profilesService.readPassword(profile.id);
 

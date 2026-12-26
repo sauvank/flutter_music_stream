@@ -63,6 +63,35 @@ class LibraryService {
     await deletePrivateExtras(track);
   }
 
+  /// Deletes only the audio copy of a track that stays in the library.
+  Future<void> deleteAudio(MusicTrack track) async {
+    final root = await _documentsDirectory();
+    final uri = Uri.parse(track.uri);
+    if (uri.scheme != 'file' ||
+        p.dirname(p.normalize(uri.toFilePath())) !=
+            p.normalize(p.join(root.path, 'music'))) {
+      return;
+    }
+    final audio = File.fromUri(uri);
+    if (await audio.exists()) await audio.delete();
+  }
+
+  /// Ids of the tracks whose local file is gone.
+  Future<Set<String>> missingFiles(Iterable<MusicTrack> tracks) async {
+    final missing = <String>{};
+    for (final track in tracks) {
+      final uri = Uri.tryParse(track.uri);
+      if (uri?.scheme == 'file' && !await File.fromUri(uri!).exists()) {
+        missing.add(track.id);
+      }
+    }
+    return missing;
+  }
+
+  /// [track] completed with the [tags] read from its server.
+  Future<MusicTrack> describe(MusicTrack track, AudioMetadata tags) async =>
+      _withTags(track, tags, await _saveArtwork(track.id, tags));
+
   /// Deletes the artwork copy and cached lyrics the app keeps for a track,
   /// never the audio file itself.
   Future<void> deletePrivateExtras(MusicTrack track) async {
@@ -142,7 +171,7 @@ class LibraryService {
       }
       var changed = false;
       for (var index = 0; index < tracks.length; index++) {
-        if (tracks[index].metadataRead) continue;
+        if (tracks[index].metadataRead || tracks[index].isStream) continue;
         tracks[index] = await _readMetadata(tracks[index]);
         changed = true;
       }
@@ -468,8 +497,19 @@ class LibraryService {
       final file = File.fromUri(Uri.parse(track.uri));
       if (!await file.exists()) return _withMetadataRead(track);
       final metadata = await _metadataService.read(file.path);
-      final artworkUri = await _saveArtwork(track.id, metadata);
-      return MusicTrack(
+      return _withTags(track, metadata, await _saveArtwork(track.id, metadata));
+    } catch (_) {
+      // A malformed or unsupported tag must never prevent importing its audio.
+      return _withMetadataRead(track);
+    }
+  }
+
+  static MusicTrack _withTags(
+    MusicTrack track,
+    AudioMetadata metadata,
+    String? artworkUri,
+  ) =>
+      MusicTrack(
         id: track.id,
         title: metadata.title ?? track.title,
         artist: metadata.artist ?? track.artist,
@@ -490,11 +530,6 @@ class LibraryService {
         addedAt: track.addedAt,
         chapters: metadata.chapters,
       );
-    } catch (_) {
-      // A malformed or unsupported tag must never prevent importing its audio.
-      return _withMetadataRead(track);
-    }
-  }
 
   Future<String?> _saveArtwork(String trackId, AudioMetadata metadata) async {
     final bytes = metadata.artworkBytes;
@@ -504,7 +539,9 @@ class LibraryService {
     await artworkDirectory.create(recursive: true);
     final artwork = File(p.join(
       artworkDirectory.path,
-      '$trackId.${metadata.artworkExtension ?? 'jpg'}',
+      // A streamed track is known by its address, which no file can be named.
+      '${trackId.contains(':') ? sha256.convert(utf8.encode(trackId)) : trackId}'
+          '.${metadata.artworkExtension ?? 'jpg'}',
     ));
     await artwork.writeAsBytes(bytes, flush: true);
     return artwork.uri.toString();

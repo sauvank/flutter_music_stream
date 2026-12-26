@@ -3181,6 +3181,66 @@ abstract class AppLocalizations {
   /// In fr, this message translates to:
   /// **'Vos playlists apparaîtront ici.'**
   String get sidebarNoPlaylists;
+
+  /// No description provided for @serverRefresh.
+  ///
+  /// In fr, this message translates to:
+  /// **'Actualiser depuis le serveur'**
+  String get serverRefresh;
+
+  /// No description provided for @serverRefreshing.
+  ///
+  /// In fr, this message translates to:
+  /// **'Lecture du serveur…'**
+  String get serverRefreshing;
+
+  /// No description provided for @serverRefreshFailed.
+  ///
+  /// In fr, this message translates to:
+  /// **'Serveur injoignable : la bibliothèque n’a pas été actualisée.'**
+  String get serverRefreshFailed;
+
+  /// No description provided for @connectServer.
+  ///
+  /// In fr, this message translates to:
+  /// **'Connecter un serveur'**
+  String get connectServer;
+
+  /// No description provided for @emptyDesktopBody.
+  ///
+  /// In fr, this message translates to:
+  /// **'Connectez un serveur : toute sa musique apparaît ici et s’écoute en streaming, sans rien télécharger.'**
+  String get emptyDesktopBody;
+
+  /// No description provided for @keepOnComputer.
+  ///
+  /// In fr, this message translates to:
+  /// **'Télécharger sur cet ordinateur'**
+  String get keepOnComputer;
+
+  /// No description provided for @onThisComputer.
+  ///
+  /// In fr, this message translates to:
+  /// **'Téléchargé sur cet ordinateur'**
+  String get onThisComputer;
+
+  /// No description provided for @removeFromComputer.
+  ///
+  /// In fr, this message translates to:
+  /// **'Retirer de cet ordinateur'**
+  String get removeFromComputer;
+
+  /// No description provided for @removedFromComputer.
+  ///
+  /// In fr, this message translates to:
+  /// **'{count, plural, one{Copie retirée. Le morceau reste disponible en streaming.} other{{count} copies retirées. Les morceaux restent disponibles en streaming.}}'**
+  String removedFromComputer(int count);
+
+  /// No description provided for @trackUnavailable.
+  ///
+  /// In fr, this message translates to:
+  /// **'« {title} » est injoignable : pas de copie sur cet ordinateur et pas de réponse du serveur.'**
+  String trackUnavailable(String title);
 }
 
 class _AppLocalizationsDelegate

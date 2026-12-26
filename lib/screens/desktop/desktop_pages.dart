@@ -8,6 +8,8 @@ import '../../models/music_playlist.dart';
 import '../../models/music_track.dart';
 import '../../providers/library_provider.dart';
 import '../../providers/player_provider.dart';
+import '../../providers/server_library.dart';
+import '../../providers/server_provider.dart';
 import '../../widgets/artwork_scheme.dart';
 import '../../widgets/import_music_sheet.dart';
 import '../library_screen.dart';
@@ -389,6 +391,23 @@ class _HomePage extends StatelessWidget {
     final index = LibraryIndex.of(library);
     final navigator = context.read<DesktopNavigator>();
     if (library.trackCount == 0) {
+      // Its first reading takes a few seconds.
+      if (context.select<ServerLibrary, bool>((server) => server.refreshing)) {
+        return _Message(l10n.serverRefreshing,
+            action: const CircularProgressIndicator());
+      }
+      if (context.select<ServerProvider, bool>(
+          (servers) => servers.profiles.isEmpty)) {
+        return _Message(
+          '${l10n.emptyLibraryTitle}\n${l10n.emptyDesktopBody}',
+          action: FilledButton.icon(
+            onPressed: () =>
+                navigator.go(const DesktopPage(DesktopView.servers)),
+            icon: const Icon(Icons.cloud_rounded),
+            label: Text(l10n.connectServer),
+          ),
+        );
+      }
       return _Message(
         '${l10n.emptyLibraryTitle}\n${l10n.emptyLibraryBody}',
         action: FilledButton.icon(
@@ -1162,6 +1181,14 @@ class _CollectionPage extends StatelessWidget {
                 SnackBar(content: Text(l10n.addedToQueue(tracks.length))));
           },
           icon: const Icon(Icons.queue_music_rounded),
+        ),
+      if (tracks.any((track) => track.isStream))
+        IconButton(
+          tooltip: l10n.keepOnComputer,
+          iconSize: 26,
+          color: colors.text,
+          onPressed: () => downloadTracks(context, tracks),
+          icon: const Icon(Icons.download_rounded),
         ),
       if (playlist != null) ...[
         IconButton(
