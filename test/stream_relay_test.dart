@@ -85,6 +85,28 @@ void main() {
         ['bytes=200-', 'bytes=300-999', 'bytes=400-999']);
   });
 
+  test('does not ask twice for what it received', () async {
+    await read(await fetcher.open(file('a')));
+    final again = await fetcher.open(file('a'), range: 'bytes=300-499');
+    expect((again!.status, again.length), (206, 200));
+    expect(again.headers['content-range'], 'bytes 300-499/1000');
+    expect(await read(again), content.sublist(300, 500));
+    expect(await read(await fetcher.open(file('a'))), content);
+    expect(asked, hasLength(1));
+  });
+
+  test('completes what it holds from the server', () async {
+    answer = (count, from) => count == 1
+        ? part(from, cutAfter: 400)
+        : count == 2
+            ? const RelayAnswer(status: 404, body: Stream.empty())
+            : part(from);
+    expect(await read(await fetcher.open(file('a'))), hasLength(400));
+    expect(await read(await fetcher.open(file('a'), range: 'bytes=100-')),
+        content.sublist(100));
+    expect(asked.last.$2, 'bytes=400-999');
+  });
+
   test('stops when nothing comes any more', () async {
     answer = (_, from) => part(from, cutAfter: 0);
     expect(await read(await fetcher.open(file('a'))), isEmpty);
@@ -95,7 +117,10 @@ void main() {
     fetcher.prioritize(file('wanted'));
     final others = [fetcher.open(file('a')), fetcher.open(file('b'))];
     await Future<void>.delayed(const Duration(milliseconds: 20));
-    await Future.wait([...others, fetcher.open(file('wanted'))]);
+    await fetcher.open(file('wanted'));
+    expect(asked, hasLength(1));
+    fetcher.release();
+    await Future.wait(others);
     expect([for (final request in asked) request.$1],
         ['wanted.flac', 'a.flac', 'b.flac']);
     expect(most, 1);

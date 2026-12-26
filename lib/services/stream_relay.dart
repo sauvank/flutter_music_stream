@@ -31,6 +31,22 @@ class RelayAnswer {
   }
 }
 
+/// The start of a file, as far as it has been received.
+class _Head {
+  _Head(this.bytes, this.type);
+  final Uint8List bytes;
+  final String? type;
+  int filled = 0;
+
+  void add(int offset, List<int> chunk) {
+    final known = filled - offset;
+    if (known < 0 || known >= chunk.length) return;
+    final end = min(offset + chunk.length, bytes.length);
+    bytes.setRange(filled, end, chunk, known);
+    filled = end;
+  }
+}
+
 typedef RelayFetch = Future<RelayAnswer> Function(Uri uri, String? range);
 
 /// Asks a server for files the careful way: one request at a time, starting
@@ -45,6 +61,12 @@ class PatientFetcher {
 
   static const _attempts = 5;
 
+  /// The player asks again for what it was just sent, and each request may
+  /// cost seconds: the playing and the next file stay in memory.
+  static const _keptFiles = 2;
+  static const _keptBytes = 48 * 1024 * 1024;
+  final _heads = <Uri, _Head>{};
+
   final RelayFetch _fetch;
   final Duration retryDelay;
 
@@ -55,14 +77,14 @@ class PatientFetcher {
   Completer<void>? _answered;
   DateTime? _refusedAt;
 
-  /// Makes every other file wait until the server has answered for [uri].
+  /// Makes every other file wait until [uri] plays, or [release] is called.
   void prioritize(Uri uri) {
-    _release();
+    release();
     _awaited = uri;
     _answered = Completer<void>();
   }
 
-  void _release() {
+  void release() {
     _awaited = null;
     if (_answered?.isCompleted == false) _answered!.complete();
   }
@@ -73,19 +95,76 @@ class PatientFetcher {
     String? range,
     bool Function()? cancelled,
   }) async {
+    final kept = _fromHead(uri, range);
+    if (kept != null) {
+      return RelayAnswer(
+        status: kept.status,
+        length: kept.length,
+        headers: kept.headers,
+        body: _whole(uri, kept, cancelled ?? () => false),
+      );
+    }
     final answered = _answered;
     if (uri != _awaited && answered != null) {
       await answered.future
-          .timeout(const Duration(seconds: 10), onTimeout: () {});
+          .timeout(const Duration(seconds: 15), onTimeout: () {});
     }
     final answer = await _ask(uri, range, cancelled ?? () => false);
-    if (uri == _awaited) _release();
-    if (answer == null) return null;
+    if (answer == null) {
+      if (uri == _awaited) release();
+      return null;
+    }
+    _keep(uri, answer);
     return RelayAnswer(
       status: answer.status,
       length: answer.length,
       headers: answer.headers,
       body: _whole(uri, answer, cancelled ?? () => false),
+    );
+  }
+
+  void _keep(Uri uri, RelayAnswer answer) {
+    if (answer.firstByte != 0 || _heads.containsKey(uri)) return;
+    final total = answer.status == HttpStatus.ok
+        ? answer.length
+        : int.tryParse(
+                answer.headers['content-range']?.split('/').last ?? '') ??
+            -1;
+    if (total <= 0 || total > _keptBytes) return;
+    while (_heads.length >= _keptFiles) {
+      _heads.remove(_heads.keys.firstWhere((other) => other != _awaited,
+          orElse: () => _heads.keys.first));
+    }
+    _heads[uri] = _Head(Uint8List(total), answer.headers['content-type']);
+  }
+
+  /// Answers from memory; what it lacks is then asked for like the rest of a
+  /// transfer cut short.
+  RelayAnswer? _fromHead(Uri uri, String? range) {
+    final head = _heads[uri];
+    final asked =
+        RegExp(r'^bytes=(\d+)-(\d*)$').firstMatch(range ?? 'bytes=0-');
+    if (head == null || asked == null) return null;
+    final total = head.bytes.length;
+    final first = int.parse(asked[1]!);
+    final last = min(int.tryParse(asked[2]!) ?? total - 1, total - 1);
+    if (first >= head.filled || last < first) return null;
+    return RelayAnswer(
+      status: range == null ? HttpStatus.ok : HttpStatus.partialContent,
+      length: last - first + 1,
+      headers: {
+        if (head.type != null) 'content-type': head.type!,
+        'accept-ranges': 'bytes',
+        if (range != null) 'content-range': 'bytes $first-$last/$total',
+      },
+      body: () async* {
+        const step = 64 * 1024;
+        for (var at = first; at <= last && at < head.filled;) {
+          final end = min(min(at + step, last + 1), head.filled);
+          yield Uint8List.sublistView(head.bytes, at, end);
+          at = end;
+        }
+      }(),
     );
   }
 
@@ -102,6 +181,7 @@ class PatientFetcher {
       final before = sent;
       try {
         await for (final chunk in part.body) {
+          if (first != null) _heads[uri]?.add(first + sent, chunk);
           sent += chunk.length;
           yield chunk;
         }

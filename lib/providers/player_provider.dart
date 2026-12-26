@@ -615,6 +615,7 @@ class PlayerProvider extends ChangeNotifier {
     final wasPlaying = _player.playing;
     if (wasPlaying && !await _fadeTo(0)) return;
     _wantedIndex = null;
+    relay?.fetcher.release();
     await _player.seek(Duration.zero, index: index);
     _current = _queue[index];
     _announceTrack();
@@ -803,6 +804,7 @@ class PlayerProvider extends ChangeNotifier {
 
   Future<void> _pause() {
     _wantedIndex = null;
+    relay?.fetcher.release();
     _playRequest++;
     _setStarting(false);
     return _player.pause();
@@ -837,6 +839,7 @@ class PlayerProvider extends ChangeNotifier {
       }
       if (_player.playing && _player.position != from) {
         _wantedIndex = null;
+        relay?.fetcher.release();
         _setStarting(false);
         return;
       }
@@ -890,6 +893,7 @@ class PlayerProvider extends ChangeNotifier {
     final request = ++_changeRequest;
     await _applyPendingRestore();
     _wantedIndex = null;
+    relay?.fetcher.release();
     final wasPlaying = _player.playing;
     if (wasPlaying && !await _fadeTo(0)) {
       // A second quick press took over the fade: both skips count, and the
