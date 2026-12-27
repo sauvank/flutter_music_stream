@@ -277,6 +277,55 @@ void main() {
       player.dispose();
     });
 
+    test('a book slow to open keeps its bookmark', () async {
+      const bookmark = Duration(hours: 2, minutes: 31);
+      final audio = _OpensSlowly();
+      final saved = <Duration>[];
+      final player = PlayerProvider(
+        audioPlayer: audio,
+        fadeDuration: Duration.zero,
+        onPositionChanged: (_, position) async => saved.add(position),
+      );
+      final book = MusicTrack(
+        id: 'b',
+        title: 'Dune',
+        artist: 'Lune',
+        album: 'Dune',
+        genre: 'Audiobook',
+        uri: 'file:///music/b.m4b',
+        durationMs: const Duration(hours: 18).inMilliseconds,
+        lastPositionMs: bookmark.inMilliseconds,
+        addedAt: DateTime.utc(2026),
+      );
+      expect(book.isAudiobook, isTrue);
+      await player.playTrack(book, [book]);
+
+      // Windows says 0:00 until the file is open, whatever is pressed.
+      audio.state = ProcessingState.loading;
+      audio.emitPosition(Duration.zero);
+      await pumpEventQueue();
+      await audio.pause();
+      await pumpEventQueue();
+      expect(saved, isEmpty);
+
+      // Open, but at its start: brought back to the bookmark.
+      await audio.play();
+      audio.state = ProcessingState.ready;
+      audio.emitPosition(const Duration(seconds: 1));
+      await pumpEventQueue();
+      expect(saved, isEmpty);
+      expect(audio.currentPosition, bookmark);
+
+      audio.emitPosition(bookmark + const Duration(seconds: 1));
+      await pumpEventQueue();
+      expect(saved, [bookmark + const Duration(seconds: 1)]);
+
+      // From there, going back is the listener's choice.
+      await player.seek(const Duration(minutes: 5));
+      expect(saved.last, const Duration(minutes: 5));
+      player.dispose();
+    });
+
     test('pausing while it starts is not overruled', () async {
       final audio = _LosesFirstPlay();
       final player = PlayerProvider(
@@ -315,6 +364,13 @@ void main() {
       player.dispose();
     });
   });
+}
+
+class _OpensSlowly extends FakeAudioPlayer {
+  ProcessingState state = ProcessingState.loading;
+
+  @override
+  ProcessingState get processingState => state;
 }
 
 class _LosesFirstPlay extends FakeAudioPlayer {

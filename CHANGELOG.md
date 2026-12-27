@@ -1,5 +1,9 @@
 # Historique
 
+## 2026-12-27 — Signet de livre audio perdu à l’ouverture
+
+- Un long livre audio met plusieurs secondes à s’ouvrir en streaming et annonce 0:00 pendant ce temps : cette position remplaçait le signet, y compris pour la synchro. Rien n’est plus enregistré avant que la lecture ait rejoint le signet.
+
 ## 2026-12-27 — Retirer un serveur retire ses morceaux (PC)
 
 - Les titres en streaming d’un serveur retiré disparaissent de la bibliothèque, des playlists et de la file ; les copies téléchargées restent. Ils sont masqués, pas effacés : favoris et playlists reviennent avec le serveur.

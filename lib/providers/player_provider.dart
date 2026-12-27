@@ -61,7 +61,10 @@ class PlayerProvider extends ChangeNotifier {
       final completed = state.processingState == ProcessingState.completed;
       if (track != null && track.isAudiobook && completed) {
         _saveFinished(track);
-      } else if (paused && track != null && track.isAudiobook) {
+      } else if (paused &&
+          track != null &&
+          track.isAudiobook &&
+          _hasReachedBookmark(track, _player.position)) {
         _lastPersistedAt = DateTime.now();
         unawaited(onPositionChanged?.call(track.id, _player.position));
       }
@@ -81,6 +84,7 @@ class PlayerProvider extends ChangeNotifier {
       if (track != null &&
           _player.playing &&
           _player.processingState != ProcessingState.completed &&
+          _hasReachedBookmark(track, position) &&
           now.difference(_lastPersistedAt) >= const Duration(seconds: 5)) {
         _lastPersistedAt = now;
         unawaited(onPositionChanged?.call(track.id, position));
@@ -210,6 +214,48 @@ class PlayerProvider extends ChangeNotifier {
   /// first played: the lazily loaded queue starts at its first track
   /// whatever index it was given.
   ({int index, Duration position})? _pendingRestore;
+
+  /// The bookmark an audiobook is being opened at, until it plays from there.
+  /// A long book takes seconds to open and reports 0:00 meanwhile: saving
+  /// that would lose the bookmark, here and on the synced devices.
+  ({String id, Duration position})? _opening;
+  DateTime? _soughtBookmarkAt;
+
+  void _openAt(MusicTrack track, Duration position) {
+    _soughtBookmarkAt = null;
+    _opening = track.isAudiobook && position > Duration.zero
+        ? (id: track.id, position: position)
+        : null;
+  }
+
+  /// Whether [position] is where [track] really is, and may be saved.
+  bool _hasReachedBookmark(MusicTrack track, Duration position) {
+    final opening = _opening;
+    if (opening == null) return true;
+    if (opening.id != track.id) {
+      _opening = null;
+      return true;
+    }
+    if (_player.processingState != ProcessingState.ready) return false;
+    // A little before it: resuming may repeat the last words.
+    if (position >= opening.position - const Duration(seconds: 10)) {
+      _opening = null;
+      return true;
+    }
+    final soughtAt = _soughtBookmarkAt;
+    if (soughtAt == null) {
+      if (!_player.playing) return false;
+      _soughtBookmarkAt = DateTime.now();
+      unawaited(_player.seek(opening.position));
+    } else if (DateTime.now().difference(soughtAt) >
+        const Duration(seconds: 30)) {
+      // The file will not go there, and is being listened to all the same.
+      _opening = null;
+      return true;
+    }
+    return false;
+  }
+
   String? _queueKey;
 
   @override
@@ -280,7 +326,8 @@ class PlayerProvider extends ChangeNotifier {
     // Relative to the restored bookmark, not to 0:00 of an unloaded queue.
     await _applyPendingRestore();
     final total = _player.duration;
-    var target = _player.position + offset;
+    // Nor to the 0:00 of a book still opening at its bookmark.
+    var target = (_opening?.position ?? _player.position) + offset;
     if (target < Duration.zero) target = Duration.zero;
     if (total != null && target > total) target = total;
     return seek(target);
@@ -463,7 +510,10 @@ class PlayerProvider extends ChangeNotifier {
     final pending = _pendingRestore;
     if (pending == null) return;
     _pendingRestore = null;
-    if (_current case final track?) _want(track, pending.index);
+    if (_current case final track?) {
+      _want(track, pending.index);
+      _openAt(track, pending.position);
+    }
     _restoreIndex = pending.index;
     try {
       if (_player.processingState == ProcessingState.idle) {
@@ -528,6 +578,7 @@ class PlayerProvider extends ChangeNotifier {
       _queueRevision++;
       final sources = queue.map(_audioSource).toList();
       _want(track, startIndex < 0 ? 0 : startIndex);
+      _openAt(track, _openingPosition(track));
       return _player.setAudioSources(
         sources,
         initialIndex: startIndex < 0 ? 0 : startIndex,
@@ -779,6 +830,7 @@ class PlayerProvider extends ChangeNotifier {
 
   Future<void> seek(Duration position) async {
     await _applyPendingRestore();
+    _opening = null;
     _reachedTrackEnd = false;
     // Jumping elsewhere moves "end of chapter" to the chapter landed in.
     if (_sleepChapter != null) {
