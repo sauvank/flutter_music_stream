@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
@@ -31,19 +32,120 @@ class RelayAnswer {
   }
 }
 
-/// The start of a file, as far as it has been received.
-class _Head {
-  _Head(this.bytes, this.type);
-  final Uint8List bytes;
+/// What has been received of a file: its start, and its end when it was read.
+class _Held {
+  _Held(this.total, this.type, int capacity)
+      : bytes = Uint8List(min(total, capacity));
+
+  final int total;
   final String? type;
+  Uint8List bytes;
   int filled = 0;
+
+  /// The last bytes of the file, where some formats keep their index.
+  Uint8List? tail;
+
+  /// Whether a transfer is still adding to it without the player.
+  bool filling = false;
+  var _change = Completer<void>();
+
+  /// Completes when more has arrived, or no more will.
+  Future<void> get change => _change.future;
+
+  void announce() {
+    _change.complete();
+    _change = Completer<void>();
+  }
 
   void add(int offset, List<int> chunk) {
     final known = filled - offset;
     if (known < 0 || known >= chunk.length) return;
     final end = min(offset + chunk.length, bytes.length);
+    if (end <= filled) return;
     bytes.setRange(filled, end, chunk, known);
     filled = end;
+    announce();
+  }
+
+  void resize(int capacity) {
+    final size = max(min(total, capacity), filled);
+    if (size == bytes.length) return;
+    bytes = Uint8List(size)..setRange(0, filled, bytes);
+  }
+
+  /// Enough to play while the server is asked for the rest.
+  bool get startsAlone =>
+      filled >=
+      min(startLength(Uint8List.sublistView(bytes, 0, filled)), total);
+
+  int get weight => bytes.length + (tail?.length ?? 0);
+}
+
+/// How much of a file, given its first bytes, lets it play for the few
+/// seconds a server takes to send more. The cover comes before the music.
+@visibleForTesting
+int startLength(Uint8List head) {
+  const compressed = 1024 * 1024;
+  const lossless = 2 * 1024 * 1024;
+  if (head.length < 10) return compressed;
+  final tag = String.fromCharCodes(head, 0, 4);
+  if (tag.startsWith('ID3')) {
+    final size =
+        head[6] << 21 | head[7] << 14 | head[8] << 7 | head[9]; // 7 bits each
+    return 10 + size + compressed;
+  }
+  if (tag == 'RIFF' || tag == 'FORM') return lossless;
+  if (String.fromCharCodes(head, 4, 8) == 'ftyp') {
+    final data = ByteData.sublistView(head);
+    var at = 0;
+    while (at + 8 <= head.length &&
+        String.fromCharCodes(head, at + 4, at + 8) != 'mdat') {
+      final size = data.getUint32(at);
+      if (size < 8) break;
+      at += size;
+    }
+    return at + compressed;
+  }
+  if (tag != 'fLaC') return compressed;
+  var at = 4;
+  while (at + 4 <= head.length) {
+    final last = head[at] & 0x80 != 0;
+    at += 4 + (head[at + 1] << 16 | head[at + 2] << 8 | head[at + 3]);
+    if (last) break;
+  }
+  return at + lossless;
+}
+
+/// Where the index of an MP4 file starts when it comes after the music, told
+/// from its first bytes; null for any other file.
+@visibleForTesting
+int? trailingIndex(Uint8List head, int total) {
+  final data = ByteData.sublistView(head);
+  for (var at = 0; at + 16 <= head.length;) {
+    final name = String.fromCharCodes(head, at + 4, at + 8);
+    if (at == 0 && name != 'ftyp' || name == 'moov') return null;
+    var size = data.getUint32(at);
+    if (size == 1) {
+      size = data.getUint32(at + 8) * 0x100000000 + data.getUint32(at + 12);
+    }
+    if (size < 8) return null;
+    at += size;
+    if (name == 'mdat') return at < total ? at : null;
+  }
+  return null;
+}
+
+/// A start being fetched ahead of any request from the player.
+class _Preparation {
+  _Preparation(this.uri);
+  final Uri uri;
+
+  /// What it fills, once the server has answered; null when it did not.
+  final held = Completer<_Held?>();
+  final stopped = Completer<void>();
+
+  void stop() {
+    if (!stopped.isCompleted) stopped.complete();
   }
 }
 
@@ -65,7 +167,21 @@ class PatientFetcher {
   /// cost seconds: the playing and the next file stay in memory.
   static const _keptFiles = 2;
   static const _keptBytes = 48 * 1024 * 1024;
-  final _heads = <Uri, _Head>{};
+  final _files = <Uri, _Held>{};
+
+  /// Starts of other files, oldest first, so they play at once. In memory
+  /// only: nothing streamed is written to the disk.
+  final _starts = <Uri, _Held>{};
+  static const _startsBytes = 64 * 1024 * 1024;
+
+  /// The most read of one file ahead of time, whatever its cover weighs.
+  static const _longestStart = 8 * 1024 * 1024;
+  static const _longestTail = 2 * 1024 * 1024;
+
+  final _toPrepare = <Uri>[];
+  _Preparation? _preparation;
+  bool _preparing = false;
+  DateTime? _prepareAfter;
 
   final RelayFetch _fetch;
   final Duration retryDelay;
@@ -82,11 +198,181 @@ class PatientFetcher {
     release();
     _awaited = uri;
     _answered = Completer<void>();
+    _makeWay(uri);
   }
 
   void release() {
     _awaited = null;
     if (_answered?.isCompleted == false) _answered!.complete();
+  }
+
+  /// Fetches the start of [uris], likely to be played soon, one at a time
+  /// and behind anything the player asks for. The latest wishes come first.
+  void prepare(Iterable<Uri> uris) {
+    final wanted = [
+      for (final uri in uris)
+        if (!_files.containsKey(uri) &&
+            !_starts.containsKey(uri) &&
+            uri != _preparation?.uri)
+          uri,
+    ];
+    if (wanted.isEmpty) return;
+    _toPrepare
+      ..removeWhere(wanted.contains)
+      ..insertAll(0, wanted);
+    if (_toPrepare.length > 8) _toPrepare.removeRange(8, _toPrepare.length);
+    if (!_preparing) unawaited(_prepareAll());
+  }
+
+  Future<void> _prepareAll() async {
+    _preparing = true;
+    try {
+      while (_toPrepare.isNotEmpty) {
+        while (_awaited != null) {
+          await _answered?.future;
+        }
+        if (_prepareAfter?.isAfter(DateTime.now()) ?? false) {
+          _toPrepare.clear();
+        }
+        if (_toPrepare.isEmpty) return;
+        final uri = _toPrepare.removeAt(0);
+        if (_files.containsKey(uri) || _starts.containsKey(uri)) continue;
+        final preparation = _preparation = _Preparation(uri);
+        try {
+          await _prepare(preparation);
+        } finally {
+          if (!preparation.held.isCompleted) preparation.held.complete();
+          _preparation = null;
+        }
+      }
+    } finally {
+      _preparing = false;
+    }
+  }
+
+  Future<void> _prepare(_Preparation preparation) async {
+    final uri = preparation.uri;
+    final answer =
+        await _askOnce(uri, 'bytes=0-${_longestStart - 1}', preparation);
+    if (answer == null) return;
+    final total = _totalOf(answer);
+    if (answer.firstByte != 0 || total <= 0) {
+      await StreamIterator(answer.body).cancel();
+      return;
+    }
+    final held = _Held(total, answer.headers['content-type'], _longestStart);
+    final filling = _fill(uri, held, StreamIterator(answer.body), 0,
+        stopped: preparation.stopped.future);
+    preparation.held.complete(held);
+    await filling;
+    if (!held.startsAlone) return;
+    if (!_files.containsKey(uri)) _keepStart(uri, held);
+    final index =
+        trailingIndex(Uint8List.sublistView(held.bytes, 0, held.filled), total);
+    // Players read from a little before it.
+    final from = index == null ? total : max(0, index - 64 * 1024);
+    if (held.tail != null || from == total || total - from > _longestTail) {
+      return;
+    }
+    final end = await _askOnce(uri, 'bytes=$from-${total - 1}', preparation);
+    if (end == null) return;
+    final chunks = StreamIterator(end.body);
+    unawaited(preparation.stopped.future.then((_) => chunks.cancel()));
+    final tail = BytesBuilder(copy: false);
+    try {
+      while (end.firstByte == from && await chunks.moveNext()) {
+        tail.add(chunks.current);
+      }
+    } on IOException {
+      // Incomplete, so left out below.
+    } finally {
+      await chunks.cancel();
+    }
+    if (tail.length != total - from) return;
+    held.tail = tail.takeBytes();
+    // The start kept meanwhile is a copy.
+    _starts[uri]?.tail = held.tail;
+  }
+
+  /// One attempt, given up as soon as the player needs the server.
+  Future<RelayAnswer?> _askOnce(
+    Uri uri,
+    String range,
+    _Preparation preparation,
+  ) async {
+    final previous = _turn;
+    final done = Completer<void>();
+    _turn = done.future;
+    final stopped = preparation.stopped.future;
+    try {
+      await Future.any([previous, stopped]);
+      if (preparation.stopped.isCompleted) return null;
+      final asked = _fetch(uri, range);
+      final answer =
+          await Future.any<RelayAnswer?>([asked, stopped.then((_) => null)]);
+      if (answer == null) {
+        unawaited(asked.then<void>((late) => StreamIterator(late.body).cancel(),
+            onError: (_) {}));
+        return null;
+      }
+      if (answer.status < 400) return answer;
+      await StreamIterator(answer.body).cancel();
+      if (answer.status >= 500 || answer.status == HttpStatus.tooManyRequests) {
+        _restPreparing();
+      }
+    } on IOException {
+      _restPreparing();
+    } on TimeoutException {
+      _restPreparing();
+    } finally {
+      unawaited(previous.whenComplete(done.complete));
+    }
+    return null;
+  }
+
+  /// A server in trouble is only asked for what is played.
+  void _restPreparing() =>
+      _prepareAfter = DateTime.now().add(const Duration(minutes: 2));
+
+  /// Puts off preparing any file but [uri].
+  void _makeWay(Uri uri) {
+    final preparation = _preparation;
+    if (preparation == null ||
+        preparation.uri == uri ||
+        preparation.stopped.isCompleted) {
+      return;
+    }
+    preparation.stop();
+    _toPrepare.insert(0, preparation.uri);
+  }
+
+  /// Reads on without the player, until [held] can start by itself.
+  Future<void> _fill(
+    Uri uri,
+    _Held held,
+    StreamIterator<List<int>> chunks,
+    int at, {
+    Future<void>? stopped,
+  }) async {
+    held.filling = true;
+    unawaited(stopped?.then((_) => chunks.cancel()));
+    try {
+      while (!held.startsAlone &&
+          held.filled < held.bytes.length &&
+          await chunks.moveNext().timeout(const Duration(seconds: 15))) {
+        held.add(at, chunks.current);
+        at += chunks.current.length;
+      }
+    } on IOException {
+      // The player will ask for the rest.
+    } on TimeoutException {
+      // Same.
+    } finally {
+      held
+        ..filling = false
+        ..announce();
+      unawaited(chunks.cancel());
+    }
   }
 
   /// Null once the server refused too often, or when [cancelled].
@@ -95,13 +381,19 @@ class PatientFetcher {
     String? range,
     bool Function()? cancelled,
   }) async {
-    final kept = _fromHead(uri, range);
+    final stop = cancelled ?? () => false;
+    final preparation = _preparation;
+    final prepared =
+        preparation?.uri == uri ? await preparation!.held.future : null;
+    final held = _files[uri] ?? prepared ?? _starts.remove(uri);
+    if (held != null) _keepFile(uri, held);
+    final kept = _fromMemory(held, range);
     if (kept != null) {
       return RelayAnswer(
         status: kept.status,
         length: kept.length,
         headers: kept.headers,
-        body: _whole(uri, kept, cancelled ?? () => false),
+        body: _whole(uri, kept, stop, held, fromMemory: true),
       );
     }
     final answered = _answered;
@@ -109,92 +401,179 @@ class PatientFetcher {
       await answered.future
           .timeout(const Duration(seconds: 15), onTimeout: () {});
     }
-    final answer = await _ask(uri, range, cancelled ?? () => false);
+    final answer = await _ask(uri, range, stop);
     if (answer == null) {
       if (uri == _awaited) release();
       return null;
     }
-    _keep(uri, answer);
     return RelayAnswer(
       status: answer.status,
       length: answer.length,
       headers: answer.headers,
-      body: _whole(uri, answer, cancelled ?? () => false),
+      body: _whole(uri, answer, stop, _keep(uri, answer)),
     );
   }
 
-  void _keep(Uri uri, RelayAnswer answer) {
-    if (answer.firstByte != 0 || _heads.containsKey(uri)) return;
-    final total = answer.status == HttpStatus.ok
-        ? answer.length
-        : int.tryParse(
-                answer.headers['content-range']?.split('/').last ?? '') ??
-            -1;
-    if (total <= 0 || total > _keptBytes) return;
-    while (_heads.length >= _keptFiles) {
-      _heads.remove(_heads.keys.firstWhere((other) => other != _awaited,
-          orElse: () => _heads.keys.first));
+  static int _totalOf(RelayAnswer answer) => answer.status == HttpStatus.ok
+      ? answer.length
+      : int.tryParse(answer.headers['content-range']?.split('/').last ?? '') ??
+          -1;
+
+  _Held? _keep(Uri uri, RelayAnswer answer) {
+    final known = _files[uri];
+    final total = _totalOf(answer);
+    if (known != null && (total <= 0 || total == known.total)) return known;
+    // Replaced on the server: what was received belongs to another file.
+    _files.remove(uri);
+    if (answer.firstByte != 0 || total <= 0) return null;
+    final held = _Held(total, answer.headers['content-type'], 0);
+    _keepFile(uri, held);
+    return held;
+  }
+
+  void _keepFile(Uri uri, _Held held) {
+    held.resize(held.total > _keptBytes ? _longestStart : _keptBytes);
+    if (_files[uri] == held) return;
+    while (_files.length >= _keptFiles) {
+      final old = _files.keys.firstWhere((other) => other != _awaited,
+          orElse: () => _files.keys.first);
+      _keepStart(old, _files.remove(old)!);
     }
-    _heads[uri] = _Head(Uint8List(total), answer.headers['content-type']);
+    _files[uri] = held;
+  }
+
+  void _keepStart(Uri uri, _Held held) {
+    if (held.filling || !held.startsAlone) return;
+    // A copy: the player may still be reading the whole file.
+    final head = Uint8List.sublistView(held.bytes, 0, held.filled);
+    final length = min(startLength(head), held.filled);
+    _starts.remove(uri);
+    _starts[uri] = _Held(held.total, held.type, length)
+      ..add(0, Uint8List.sublistView(head, 0, length))
+      ..tail = held.tail;
+    var weight = _starts.values.fold(0, (sum, start) => sum + start.weight);
+    while (weight > _startsBytes) {
+      weight -= _starts.remove(_starts.keys.first)!.weight;
+    }
   }
 
   /// Answers from memory; what it lacks is then asked for like the rest of a
   /// transfer cut short.
-  RelayAnswer? _fromHead(Uri uri, String? range) {
-    final head = _heads[uri];
+  RelayAnswer? _fromMemory(_Held? held, String? range) {
     final asked =
         RegExp(r'^bytes=(\d+)-(\d*)$').firstMatch(range ?? 'bytes=0-');
-    if (head == null || asked == null) return null;
-    final total = head.bytes.length;
+    if (held == null || asked == null) return null;
+    final total = held.total;
     final first = int.parse(asked[1]!);
     final last = min(int.tryParse(asked[2]!) ?? total - 1, total - 1);
-    if (first >= head.filled || last < first) return null;
+    if (last < first) return null;
+    final tail = held.tail;
+    final tailStart = total - (tail?.length ?? 0);
+    final inTail = tail != null && first >= tailStart;
+    if (!inTail && first >= held.filled && !(held.filling && first == 0)) {
+      return null;
+    }
     return RelayAnswer(
       status: range == null ? HttpStatus.ok : HttpStatus.partialContent,
       length: last - first + 1,
       headers: {
-        if (head.type != null) 'content-type': head.type!,
+        if (held.type != null) 'content-type': held.type!,
         'accept-ranges': 'bytes',
         if (range != null) 'content-range': 'bytes $first-$last/$total',
       },
-      body: () async* {
-        const step = 64 * 1024;
-        for (var at = first; at <= last && at < head.filled;) {
-          final end = min(min(at + step, last + 1), head.filled);
-          yield Uint8List.sublistView(head.bytes, at, end);
-          at = end;
-        }
-      }(),
+      body: inTail
+          ? Stream.value(Uint8List.sublistView(
+              tail, first - tailStart, last - tailStart + 1))
+          : _read(held, first, last),
     );
+  }
+
+  Stream<List<int>> _read(_Held held, int first, int last) async* {
+    const step = 64 * 1024;
+    // Given the start of an MP3 all at once, the Windows player waits for the
+    // next bytes before playing it; at a steady pace it plays right away.
+    final paced = first == 0 && held.filled < held.total;
+    for (var at = first; at <= last;) {
+      final end = min(min(at + step, last + 1), held.filled);
+      if (end > at) {
+        yield Uint8List.sublistView(held.bytes, at, end);
+        at = end;
+        if (paced) {
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+        }
+      } else if (held.filling) {
+        await held.change;
+      } else {
+        return;
+      }
+    }
   }
 
   Stream<List<int>> _whole(
     Uri uri,
     RelayAnswer answer,
     bool Function() cancelled,
-  ) async* {
+    _Held? held, {
+    bool fromMemory = false,
+  }) async* {
     final first = answer.firstByte;
     final length = answer.length;
+    // The end of the file is worth keeping: players read it before the start.
+    final tail = !fromMemory &&
+            held != null &&
+            held.tail == null &&
+            first != null &&
+            first > 0 &&
+            length <= _longestTail &&
+            first + length == held.total
+        ? BytesBuilder()
+        : null;
     var part = answer;
     var sent = 0;
     while (true) {
       final before = sent;
+      final chunks = StreamIterator(part.body);
+      var left = true;
       try {
-        await for (final chunk in part.body) {
-          if (first != null) _heads[uri]?.add(first + sent, chunk);
+        while (await chunks.moveNext()) {
+          final chunk = chunks.current;
+          if (first != null) held?.add(first + sent, chunk);
+          tail?.add(chunk);
           sent += chunk.length;
           yield chunk;
         }
+        left = false;
       } on IOException {
-        // Resumed below.
+        left = false; // Resumed below.
+      } finally {
+        // The player left, often to read the end of the file and come back:
+        // the start is completed meanwhile rather than asked for again.
+        final fromServer = !fromMemory || part != answer;
+        if (left &&
+            fromServer &&
+            held != null &&
+            first == 0 &&
+            !held.filling &&
+            held.filled == sent &&
+            !held.startsAlone) {
+          unawaited(_fill(uri, held, chunks, sent));
+        } else {
+          unawaited(chunks.cancel());
+        }
       }
+      if (tail != null && sent == length) held!.tail = tail.takeBytes();
       if (length < 0 || sent >= length || first == null || cancelled()) return;
       final rest = await _ask(
           uri, 'bytes=${first + sent}-${first + length - 1}', cancelled);
-      if (rest == null ||
+      if (rest == null) return;
+      final total = _totalOf(rest);
+      final replaced = held != null && total > 0 && total != held.total;
+      if (replaced && _files[uri] == held) _files.remove(uri);
+      if (replaced ||
           rest.firstByte != first + sent ||
           // Nothing came through last time either.
           (sent == before && part != answer)) {
+        unawaited(StreamIterator(rest.body).cancel());
         return;
       }
       part = rest;
@@ -206,6 +585,7 @@ class PatientFetcher {
     String? range,
     bool Function() cancelled,
   ) async {
+    _makeWay(uri);
     // The player insists too: once the server has refused everything, one
     // attempt each time is enough until it recovers.
     final refusedAt = _refusedAt;

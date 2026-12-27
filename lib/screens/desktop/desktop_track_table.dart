@@ -61,6 +61,13 @@ class _DesktopTrackTableState extends State<DesktopTrackTable> {
   DateTime _lastClickAt = DateTime.fromMillisecondsSinceEpoch(0);
 
   @override
+  void initState() {
+    super.initState();
+    // The page's play button starts there.
+    context.read<PlayerProvider>().prepare(widget.tracks.take(1));
+  }
+
+  @override
   void didUpdateWidget(DesktopTrackTable oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (_selected.isEmpty || identical(oldWidget.tracks, widget.tracks)) return;
@@ -401,7 +408,8 @@ class _Row extends StatelessWidget {
     final state = trackPlayback(context, track);
     final muted = TextStyle(fontSize: 13, color: colors.muted);
     final navigator = context.read<DesktopNavigator>();
-    final row = Hoverable(builder: (context, hovered) {
+    void prepare() => context.read<PlayerProvider>().prepare([track]);
+    final row = Hoverable(onLinger: prepare, builder: (context, hovered) {
       final Widget number;
       if (hovered) {
         number = IconButton(

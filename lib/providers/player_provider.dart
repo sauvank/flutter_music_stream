@@ -33,7 +33,17 @@ class PlayerProvider extends ChangeNotifier {
         _fadeDuration = fadeDuration,
         _audiobookSpeed = audiobookSpeed,
         _volume = volume.clamp(0, 1),
-        _player = audioPlayer ?? AudioPlayer() {
+        _player = audioPlayer ??
+            AudioPlayer(
+              // Android waits for 2.5 s of music by default, 5 s after a
+              // cut, which a slow server turns into a long silence.
+              audioLoadConfiguration: const AudioLoadConfiguration(
+                androidLoadControl: AndroidLoadControl(
+                  bufferForPlaybackDuration: Duration(milliseconds: 750),
+                  bufferForPlaybackAfterRebufferDuration: Duration(seconds: 3),
+                ),
+              ),
+            ) {
     unawaited(_player.setVolume(_volume));
     _subscriptions.add(_player.playerStateStream.listen((state) {
       notifyListeners();
@@ -421,6 +431,7 @@ class PlayerProvider extends ChangeNotifier {
         await _player.seek(position, index: index);
       }
       _pendingRestore = (index: index, position: position);
+      if (position == Duration.zero || !track.isAudiobook) prepare([track]);
     } finally {
       _restoreIndex = null;
     }
@@ -793,6 +804,26 @@ class PlayerProvider extends ChangeNotifier {
     relay.fetcher.prioritize(Uri.parse(track.uri));
   }
 
+  /// Has the start of [tracks] fetched, for them to play at once.
+  void prepare(Iterable<MusicTrack> tracks) {
+    relay?.fetcher.prepare([
+      for (final track in tracks)
+        if (track.isStream) Uri.parse(track.uri),
+    ]);
+  }
+
+  /// Prepares the next tracks in listening order.
+  void _prepareUpcoming() {
+    if (relay == null || _queue.isEmpty) return;
+    final order = _player.effectiveIndices;
+    final at = order.indexOf(_player.currentIndex ?? -1);
+    if (at < 0) return;
+    prepare([
+      for (final index in order.skip(at + 1).take(3))
+        if (index < _queue.length) _queue[index],
+    ]);
+  }
+
   void _onRefused(Uri uri) {
     final track = _current;
     if (_isDisposed || track == null || track.uri != uri.toString()) return;
@@ -967,6 +998,7 @@ class PlayerProvider extends ChangeNotifier {
     }
     if (_lastAnnouncedTrackId == track.id) return;
     _lastAnnouncedTrackId = track.id;
+    _prepareUpcoming();
     unawaited(Future<void>.delayed(const Duration(milliseconds: 400), () async {
       if (!_isDisposed && _current?.id == track.id) {
         await onCurrentTrackChanged?.call(track);

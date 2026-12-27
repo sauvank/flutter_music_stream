@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:music_reader_app/services/stream_relay.dart';
@@ -124,5 +125,98 @@ void main() {
     expect([for (final request in asked) request.$1],
         ['wanted.flac', 'a.flac', 'b.flac']);
     expect(most, 1);
+  });
+
+  test('plays a prepared track without asking again for its start', () async {
+    fetcher.prepare([file('a')]);
+    await Future<void>.delayed(const Duration(milliseconds: 30));
+    expect(asked, hasLength(1));
+    fetcher.prioritize(file('a'));
+    expect(
+        await read(await fetcher.open(file('a'), range: 'bytes=0-')), content);
+    expect(asked, hasLength(1));
+  });
+
+  test('joins a start already being fetched', () async {
+    fetcher.prepare([file('a')]);
+    fetcher.prioritize(file('a'));
+    fetcher.release();
+    await Future<void>.delayed(const Duration(milliseconds: 1));
+    expect(await read(await fetcher.open(file('a'))), content);
+    expect(asked, hasLength(1));
+  });
+
+  test('puts preparing off for the track asked for', () async {
+    fetcher.prepare([file('later')]);
+    await Future<void>.delayed(const Duration(milliseconds: 1));
+    fetcher.prioritize(file('now'));
+    expect(await read(await fetcher.open(file('now'))), content);
+    expect(asked.where((request) => request.$1 == 'later.flac'), hasLength(1));
+    fetcher.release();
+    await Future<void>.delayed(const Duration(milliseconds: 30));
+    expect(await read(await fetcher.open(file('later'))), content);
+    expect([for (final request in asked) request.$1],
+        ['later.flac', 'now.flac', 'later.flac']);
+  });
+
+  test('stops preparing when the server refuses, without an alarm', () async {
+    answer = (_, __) => const RelayAnswer(status: 503, body: Stream.empty());
+    fetcher.prepare([file('a'), file('b')]);
+    await Future<void>.delayed(const Duration(milliseconds: 30));
+    expect(asked, hasLength(1));
+    expect(refused, isEmpty);
+  });
+
+  test('completes the start when the player leaves for the end', () async {
+    answer = (count, from) => RelayAnswer(
+          status: from == 0 ? 200 : 206,
+          length: content.length - from,
+          headers: {if (from > 0) 'content-range': 'bytes $from-999/1000'},
+          body: () async* {
+            for (var at = from; at < content.length; at += 100) {
+              yield content.sublist(at, at + 100);
+              await Future<void>.delayed(const Duration(milliseconds: 1));
+            }
+          }(),
+        );
+    final start = await fetcher.open(file('a'), range: 'bytes=0-');
+    await start!.body.first;
+    expect(await read(await fetcher.open(file('a'), range: 'bytes=900-')),
+        content.sublist(900));
+    expect(await read(await fetcher.open(file('a'))), content);
+    expect(await read(await fetcher.open(file('a'), range: 'bytes=900-')),
+        content.sublist(900));
+    expect(asked, hasLength(2));
+  });
+
+  test('counts the cover out of the start of a file', () {
+    const second = 1024 * 1024;
+    expect(startLength(Uint8List(100)), second);
+    final mp3 = Uint8List(20)
+      ..setAll(0, [...'ID3'.codeUnits, 4, 0, 0, 0, 1, 0, 0]);
+    expect(startLength(mp3), 10 + (1 << 14) + second);
+    final flac = Uint8List(100)
+      ..setAll(0, [...'fLaC'.codeUnits, 0, 0, 0, 34])
+      ..setAll(42, [0x86, 0x10, 0, 0]);
+    expect(startLength(flac), 46 + 0x100000 + 2 * second);
+  });
+
+  test('finds the index of an MP4 file after its music', () {
+    Uint8List atoms(List<(String, int)> list) {
+      final bytes = Uint8List(64);
+      var at = 0;
+      for (final (name, size) in list) {
+        ByteData.sublistView(bytes).setUint32(at, size);
+        bytes.setAll(at + 4, name.codeUnits);
+        at += size;
+      }
+      return bytes;
+    }
+
+    expect(trailingIndex(atoms([('ftyp', 16), ('mdat', 900)]), 1000), 916);
+    expect(
+        trailingIndex(atoms([('ftyp', 16), ('moov', 24), ('mdat', 900)]), 1000),
+        isNull);
+    expect(trailingIndex(Uint8List(64), 1000), isNull);
   });
 }

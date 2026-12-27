@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -213,8 +215,11 @@ class PlayCircle extends StatelessWidget {
 
 /// Tells its builder whether the pointer is over it.
 class Hoverable extends StatefulWidget {
-  const Hoverable({super.key, required this.builder});
+  const Hoverable({super.key, required this.builder, this.onLinger});
   final Widget Function(BuildContext context, bool hovered) builder;
+
+  /// Called once the pointer rests on it rather than passing over.
+  final VoidCallback? onLinger;
 
   @override
   State<Hoverable> createState() => _HoverableState();
@@ -222,11 +227,27 @@ class Hoverable extends StatefulWidget {
 
 class _HoverableState extends State<Hoverable> {
   bool _hovered = false;
+  Timer? _linger;
+
+  @override
+  void dispose() {
+    _linger?.cancel();
+    super.dispose();
+  }
+
+  void _hover(bool hovered) {
+    _linger?.cancel();
+    if (hovered && widget.onLinger != null) {
+      _linger = Timer(
+          const Duration(milliseconds: 150), () => widget.onLinger?.call());
+    }
+    setState(() => _hovered = hovered);
+  }
 
   @override
   Widget build(BuildContext context) => MouseRegion(
-        onEnter: (_) => setState(() => _hovered = true),
-        onExit: (_) => setState(() => _hovered = false),
+        onEnter: (_) => _hover(true),
+        onExit: (_) => _hover(false),
         child: widget.builder(context, _hovered),
       );
 }
