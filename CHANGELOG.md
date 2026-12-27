@@ -1,5 +1,9 @@
 # Historique
 
+## 2026-12-27 — Retirer un serveur retire ses morceaux (PC)
+
+- Les titres en streaming d’un serveur retiré disparaissent de la bibliothèque, des playlists et de la file ; les copies téléchargées restent. Ils sont masqués, pas effacés : favoris et playlists reviennent avec le serveur.
+
 ## 2026-12-27 — Morceau introuvable signalé (Windows)
 
 - Un fichier absent du serveur ou un accès refusé (401, 403, 404, 410) affichait un chargement sans fin : la lecture s’arrête et le titre est signalé.

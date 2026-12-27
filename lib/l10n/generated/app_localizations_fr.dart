@@ -1,5 +1,5 @@
+// ignore: unused_import
 import 'package:intl/intl.dart' as intl;
-
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -381,7 +381,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String deleteServerBody(String name) {
-    return '« $name », son mot de passe enregistré et sa référence de nouveaux albums seront supprimés. Les morceaux déjà téléchargés restent dans la bibliothèque.';
+    return '« $name », son mot de passe enregistré et sa référence de nouveaux albums seront supprimés. Ses morceaux non téléchargés disparaîtront de la bibliothèque ; ceux déjà téléchargés y restent.';
   }
 
   @override

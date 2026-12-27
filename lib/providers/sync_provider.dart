@@ -246,7 +246,7 @@ class SyncProvider extends ChangeNotifier {
       // A newly imported file has no favorite or listening state yet, but
       // may need to recover those fields from a previously synced account.
       'availableTracks': [
-        for (final track in _library.allTracks)
+        for (final track in _library.storedTracks)
           if (track.source != MusicSource.deviceMedia) track.id,
       ],
     });
@@ -421,7 +421,7 @@ class SyncProvider extends ChangeNotifier {
     // Tracks this device lacks stay in the shared file untouched: they are
     // not a change, and reporting them would upload on every sync.
     final known = {
-      for (final track in _library.allTracks)
+      for (final track in _library.storedTracks)
         if (track.source != MusicSource.deviceMedia) track.id,
     };
     for (final id in {...remote.tracks.keys, ...local.tracks.keys}) {

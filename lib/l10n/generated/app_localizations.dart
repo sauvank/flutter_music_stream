@@ -635,7 +635,7 @@ abstract class AppLocalizations {
   /// No description provided for @deleteServerBody.
   ///
   /// In fr, this message translates to:
-  /// **'« {name} », son mot de passe enregistré et sa référence de nouveaux albums seront supprimés. Les morceaux déjà téléchargés restent dans la bibliothèque.'**
+  /// **'« {name} », son mot de passe enregistré et sa référence de nouveaux albums seront supprimés. Ses morceaux non téléchargés disparaîtront de la bibliothèque ; ceux déjà téléchargés y restent.'**
   String deleteServerBody(String name);
 
   /// No description provided for @deleteServerTitle.

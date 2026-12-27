@@ -6,6 +6,7 @@ import 'package:music_reader_app/models/remote_audio_entry.dart';
 import 'package:music_reader_app/models/server_profile.dart';
 import 'package:music_reader_app/providers/library_provider.dart';
 import 'package:music_reader_app/providers/player_provider.dart';
+import 'package:music_reader_app/providers/server_library.dart';
 import 'package:music_reader_app/providers/server_provider.dart';
 import 'package:music_reader_app/services/library_service.dart';
 import 'package:music_reader_app/services/playlist_service.dart';
@@ -148,6 +149,49 @@ void main() {
       await library.adoptServerFiles(_root, [brume, ...drive]);
       await library.adoptServerFiles(_root, [brume]);
       expect(library.trackCount, 31);
+    });
+
+    test('a removed server takes its streams away, not the copies', () async {
+      await library.adoptServerFiles(_root, [brume, echo]);
+      final id = 'remote:${echo.uri}';
+      final playlist = (await library.createPlaylist('Route'))!;
+      await library.addTracksToPlaylist(playlist.id, ['b', id]);
+      List<String> titles(Iterable<MusicTrack> tracks) =>
+          [for (final track in tracks) track.title];
+      library.setStreamRoots([_root]);
+      expect(library.trackCount, 2);
+
+      library.setStreamRoots([Uri.parse('https://other.example/dav/')]);
+      expect(titles(library.allTracks), ['Brume']);
+      expect(titles(library.tracks), ['Brume']);
+      expect(titles(library.tracksForPlaylist(library.playlists.single)),
+          ['Brume']);
+      expect(library.tracksByIds([id]), isEmpty);
+      // Other devices must not take it for a deletion.
+      expect(library.storedTracks, hasLength(2));
+
+      library.setStreamRoots([_root]);
+      expect(library.trackCount, 2);
+      expect(library.tracksForPlaylist(library.playlists.single), hasLength(2));
+    });
+
+    test('the library follows the list of servers', () async {
+      await library.adoptServerFiles(Uri.parse('https://music.example/dav/'), [
+        RemoteAudioEntry(
+          name: '02 - Écho.flac',
+          uri: Uri.parse('https://music.example/dav/02%20-%20Echo.flac'),
+          isDirectory: false,
+        ),
+      ]);
+      final servers = ServerProvider(_Profiles(), RemoteServerService());
+      final link = ServerLibrary(library, servers)..start();
+      expect(library.trackCount, 1);
+      await servers.load();
+      expect(library.trackCount, 2);
+      servers.profiles.clear();
+      servers.notifyListeners();
+      expect(library.trackCount, 1);
+      link.dispose();
     });
 
     test('a download fills the streamed track, removing it streams again',

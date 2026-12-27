@@ -42,6 +42,10 @@ class ServerLibrary extends ChangeNotifier {
   }
 
   void _onServers() {
+    _library.setStreamRoots([
+      for (final profile in _servers.profiles)
+        if (profile.type != ServerType.ftp) _servers.rootOf(profile),
+    ]);
     final ids = {for (final profile in _servers.profiles) profile.id};
     if (setEquals(ids, _seen)) return;
     _seen = ids;

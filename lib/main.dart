@@ -189,6 +189,11 @@ class MusicStreamApp extends StatelessWidget {
     if (library.streamsFromServers) {
       // Tracks found on the server after launch play from there.
       library.addListener(() => player.relocateRestored(library.trackById));
+      // A removed server takes its tracks out of the queue too.
+      library.addListener(() => unawaited(player.removeTracksByIds({
+            for (final track in player.queue)
+              if (track.isStream && !library.isShown(track)) track.id,
+          })));
     }
     return player;
   }

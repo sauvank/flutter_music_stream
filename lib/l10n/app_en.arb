@@ -94,7 +94,7 @@
   "deleteKeepsLocal": "Local imports are kept.",
   "deletePlaylistBody": "“{name}” will be deleted. Your tracks will be kept.",
   "deletePlaylistTitle": "Delete playlist?",
-  "deleteServerBody": "“{name}”, its saved password and its new-album baseline will be deleted. Tracks already downloaded stay in the library.",
+  "deleteServerBody": "“{name}”, its saved password and its new-album baseline will be deleted. Its tracks that are not downloaded will leave the library; downloaded ones stay.",
   "deleteServerTitle": "Delete this server?",
   "deleteTracksBody": "{count, plural, one{The track and its related files will be deleted from MusicStream on this phone. The original file is kept.} other{The tracks and their related files will be deleted from MusicStream on this phone. The original files are kept.}}",
   "deleteTracksTitle": "{count, plural, one{Delete this track?} other{Delete these {count} tracks?}}",

@@ -53,9 +53,34 @@ class LibraryProvider extends ChangeNotifier {
   Map<String, MusicTrack>? _byIdCache;
   Map<String, MusicTrack>? _bySourceUriCache;
 
+  List<String>? _streamRoots;
+
+  /// The folders of the servers still connected. Streams from anywhere else
+  /// cannot play and are hidden, not forgotten: their favourites and
+  /// playlists come back with their server.
+  void setStreamRoots(Iterable<Uri> roots) {
+    final next = [for (final root in roots) root.toString()];
+    if (listEquals(next, _streamRoots)) return;
+    _streamRoots = next;
+    notifyListeners();
+  }
+
+  bool isShown(MusicTrack track) {
+    final roots = _streamRoots;
+    return roots == null ||
+        !track.isStream ||
+        roots.any((root) => track.uri.startsWith(root));
+  }
+
+  Iterable<MusicTrack> get _shown => _tracks.where(isShown);
+
+  /// Every track that can be shown, whatever the search.
   List<MusicTrack> get allTracks =>
-      _allTracksCache ??= List.unmodifiable(_tracks);
-  int get trackCount => _tracks.length;
+      _allTracksCache ??= List.unmodifiable(_shown);
+
+  /// Same, with the streams hidden for want of their server.
+  List<MusicTrack> get storedTracks => List.unmodifiable(_tracks);
+  int get trackCount => allTracks.length;
   String get syncDeviceId => _journal.deviceId;
   Set<String> get downloadedSourceUris => _downloadedSourceUris;
   List<MusicTrack> get downloadedTracks => List.unmodifiable(
@@ -78,7 +103,7 @@ class LibraryProvider extends ChangeNotifier {
     final cached = _tracksCache;
     if (cached != null) return cached;
     final needle = _fold(query);
-    final filtered = _tracks.where((track) {
+    final filtered = _shown.where((track) {
       if (track.isAudiobook) return false;
       if (favoritesOnly && !track.favorite) return false;
       return needle.isEmpty ||
@@ -91,7 +116,7 @@ class LibraryProvider extends ChangeNotifier {
 
   /// Audiobooks matching the search, the ones being listened to first.
   List<MusicTrack> get audiobooks => _audiobooksCache ??= List.unmodifiable(
-        _tracks.where((track) {
+        _shown.where((track) {
           if (!track.isAudiobook) return false;
           final needle = _fold(query);
           return needle.isEmpty ||
@@ -113,7 +138,7 @@ class LibraryProvider extends ChangeNotifier {
       _audiobookGroupsCache ??= List.unmodifiable(Audiobook.group(audiobooks));
 
   /// Audiobook files in the library, whatever the search.
-  int get audiobookCount => _tracks.where((track) => track.isAudiobook).length;
+  int get audiobookCount => _shown.where((track) => track.isAudiobook).length;
 
   /// Sorts with precomputed accent-insensitive keys; ties keep album order.
   static List<MusicTrack> sortTracks(
@@ -584,12 +609,16 @@ class LibraryProvider extends ChangeNotifier {
   /// Resolves ids in the given order, skipping tracks that no longer exist.
   List<MusicTrack> tracksByIds(Iterable<String> ids) {
     final byId = _byId;
-    return ids.map((id) => byId[id]).nonNulls.toList();
+    return ids.map((id) => byId[id]).nonNulls.where(isShown).toList();
   }
 
   List<MusicTrack> tracksForPlaylist(MusicPlaylist playlist) {
     final byId = _byId;
-    return playlist.trackIds.map((id) => byId[id]).nonNulls.toList();
+    return playlist.trackIds
+        .map((id) => byId[id])
+        .nonNulls
+        .where(isShown)
+        .toList();
   }
 
   Future<MusicPlaylist?> createPlaylist(String name) async {

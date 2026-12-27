@@ -174,7 +174,7 @@
     }
   },
   "deletePlaylistTitle": "Supprimer la playlist ?",
-  "deleteServerBody": "« {name} », son mot de passe enregistré et sa référence de nouveaux albums seront supprimés. Les morceaux déjà téléchargés restent dans la bibliothèque.",
+  "deleteServerBody": "« {name} », son mot de passe enregistré et sa référence de nouveaux albums seront supprimés. Ses morceaux non téléchargés disparaîtront de la bibliothèque ; ceux déjà téléchargés y restent.",
   "@deleteServerBody": {
     "placeholders": {
       "name": {
