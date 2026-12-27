@@ -54,6 +54,23 @@ void main() {
   Future<List<int>> read(RelayAnswer? answer) async =>
       [await for (final chunk in answer!.body) ...chunk];
 
+  test('reports at once a file that is gone or forbidden', () async {
+    for (final status in [401, 403, 404, 410]) {
+      asked.clear();
+      refused.clear();
+      answer =
+          (_, __) => RelayAnswer(status: status, body: const Stream.empty());
+      expect((await fetcher.open(file('a')))!.status, status);
+      expect(asked, hasLength(1));
+      expect(refused, [file('a')]);
+    }
+    // Out of range is an answer to the player, not a missing file.
+    refused.clear();
+    answer = (_, __) => const RelayAnswer(status: 416, body: Stream.empty());
+    await fetcher.open(file('a'), range: 'bytes=5000-');
+    expect(refused, isEmpty);
+  });
+
   test('asks again when refused', () async {
     answer = (count, from) => count < 3
         ? const RelayAnswer(status: 500, body: Stream.empty())

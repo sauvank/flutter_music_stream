@@ -186,7 +186,14 @@ class PatientFetcher {
   final RelayFetch _fetch;
   final Duration retryDelay;
 
-  /// Told when the server kept refusing a file.
+  static const _lost = {
+    HttpStatus.unauthorized,
+    HttpStatus.forbidden,
+    HttpStatus.notFound,
+    HttpStatus.gone,
+  };
+
+  /// Told when the server kept refusing a file, or does not have it.
   void Function(Uri uri)? onRefused;
   Future<void> _turn = Future.value();
   Uri? _awaited;
@@ -605,6 +612,11 @@ class PatientFetcher {
         if (answer.status < 500 &&
             answer.status != HttpStatus.tooManyRequests) {
           _refusedAt = null;
+          // Asking again would not help, and the Windows player says nothing
+          // of it: it would seem to load forever.
+          if (_lost.contains(answer.status) && !cancelled()) {
+            onRefused?.call(uri);
+          }
           return answer;
         }
         await answer.body.drain<void>();

@@ -1,5 +1,9 @@
 # Historique
 
+## 2026-12-27 — Morceau introuvable signalé (Windows)
+
+- Un fichier absent du serveur ou un accès refusé (401, 403, 404, 410) affichait un chargement sans fin : la lecture s’arrête et le titre est signalé.
+
 ## 2026-12-27 — Démarrage plus rapide en streaming
 
 - PC (Windows) : le début du morceau survolé, des trois suivants de la file et des titres déjà écoutés est gardé en mémoire (64 Mo au plus, rien sur le disque). Banc avec le lecteur Windows et un serveur simulé à 3 s par requête : 3,2 à 9,2 s avant, 0,2 à 0,5 s pour un titre préparé ; M4A non préparé : 9,2 → 6,2 s.
