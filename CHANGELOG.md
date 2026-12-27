@@ -1,5 +1,10 @@
 # Historique
 
+## 2026-12-27 — Démarrage plus rapide en streaming
+
+- PC (Windows) : le début du morceau survolé, des trois suivants de la file et des titres déjà écoutés est gardé en mémoire (64 Mo au plus, rien sur le disque). Banc avec le lecteur Windows et un serveur simulé à 3 s par requête : 3,2 à 9,2 s avant, 0,2 à 0,5 s pour un titre préparé ; M4A non préparé : 9,2 → 6,2 s.
+- Android : la lecture en streaming démarre avec 0,75 s de musique en mémoire au lieu de 2,5 s (3 s au lieu de 5 s après une coupure). Non testé sur téléphone.
+
 ## 2026-12-26 — PC : streaming d’abord
 
 - Sur ordinateur, la bibliothèque suit les serveurs WebDAV/HTTP : tout s’écoute en streaming, chaque titre ou collection peut être téléchargé, et une copie locale retirée sans perdre favoris ni playlists. « Actualiser depuis le serveur » dans le menu + ; les nouveaux fichiers apparaissent seuls au lancement.
