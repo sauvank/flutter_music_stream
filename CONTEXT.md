@@ -65,6 +65,7 @@ MusicStream est un lecteur Flutter local-first pour Android/iOS. Les fichiers im
 - Streaming PC (`LibraryProvider.streamsFromServers`, vrai sur Windows/Linux/macOS seulement ; détails dans `docs/ARCHITECTURE.md`) : une piste `MusicSource.serverStream` a pour `uri` l’adresse du serveur. Limites : les nouvelles pistes ont un id `remote:<uri>`, donc leurs favoris et écoutes ne rejoignent pas la même musique sur le téléphone (id SHA-256) ; le FTP reste exclu.
 - Un serveur AList peut refuser toute lecture (500, puis 404 sur la liste) quand la session de son stockage expire (TeraBox : se reconnecter et renouveler le cookie ; l’état « work » affiché n’est pas fiable) ou qu’il reçoit trop de requêtes : ne jamais multiplier les connexions simultanées ni les mesures en rafale.
 - Le streaming ne doit rien écrire sur le disque (choix de l’utilisateur, 2026-12-27) : débuts de morceaux en mémoire seulement. Pièges du lecteur Windows : le début d’un MP3 envoyé d’un bloc le laisse attendre la suite, d’où l’envoi cadencé de `PatientFetcher._read` ; un M4A à index final coûte trois requêtes.
+- Secrets hors CI : Bitwarden, projet `perso`, préfixe `MUSIC_READER_APP__` (keystore d’envoi, accès S3 OVH pour AList).
 - `HttpServer.bind` peut bloquer indéfiniment sous `flutter test` (observé sous WSL) : tester la logique du relais par `PatientFetcher`, sans socket.
 - La CI compile avec Flutter 3.27.4 : valider avec cette version. Une version plus récente modifie `pubspec.lock` et `analysis_options.yaml`.
 
