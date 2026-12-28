@@ -1,5 +1,9 @@
 # Historique
 
+## 2026-12-28 — Morceau en cours transmis à Windows
+
+- PC (Windows) : titre, artiste, album et pochette sont donnés au système (panneau de volume, fonds Wallpaper Engine…) ; la fiche existait déjà mais restait vide. `just_audio_windows` 0.2.3 est copié dans `third_party/` avec cet ajout. Code C++ vérifié au compilateur, pas encore essayé dans l’application installée.
+
 ## 2026-12-27 — Signet de livre audio perdu à l’ouverture
 
 - Un long livre audio met plusieurs secondes à s’ouvrir en streaming et annonce 0:00 pendant ce temps : cette position remplaçait le signet, y compris pour la synchro. Rien n’est plus enregistré avant que la lecture ait rejoint le signet.

@@ -31,6 +31,7 @@ import 'services/server_profile_service.dart';
 import 'services/sync/sync_account.dart';
 import 'services/sync/sync_remote.dart';
 import 'services/sync/sync_service.dart';
+import 'services/windows_now_playing_service.dart';
 import 'l10n/l10n.dart';
 
 Future<void> main() async {
@@ -55,8 +56,8 @@ Future<void> main() async {
               AppLocalizations.supportedLocales,
             ),
       );
-  // just_audio_background only exists on mobile and macOS; Windows plays
-  // through just_audio_windows without system media controls.
+  // just_audio_background only exists on mobile and macOS; on Windows,
+  // WindowsNowPlayingService describes the track to the system instead.
   if (Platform.isAndroid || Platform.isIOS || Platform.isMacOS) {
     await JustAudioBackground.init(
       androidNotificationChannelId: 'com.sauvank.musicstream.audio',
@@ -244,6 +245,12 @@ class MusicStreamApp extends StatelessWidget {
                   artworkUri: track?.artworkUri,
                   playing: playing,
                   idleTitle: l10n.widgetIdle,
+                );
+                const WindowsNowPlayingService().update(
+                  title: track == null ? null : l10n.metadata(track.title),
+                  artist: track == null ? null : l10n.metadata(track.artist),
+                  album: track == null ? null : l10n.metadata(track.album),
+                  artworkUri: track?.artworkUri,
                 );
               },
               fadeDuration: fadeDuration,
