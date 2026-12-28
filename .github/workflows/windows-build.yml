@@ -1,0 +1,41 @@
+name: Windows build
+
+# Builds the Windows installer alone, to try a change before a release.
+# Publishes nothing: neither Google Play nor a GitHub release.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.27.4'
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: Build Windows
+        shell: pwsh
+        env:
+          FIREBASE_DESKTOP_CONFIG_B64: ${{ secrets.FIREBASE_DESKTOP_CONFIG_B64 }}
+        run: flutter build windows --release "--dart-define=FIREBASE_DESKTOP_CONFIG_B64=$env:FIREBASE_DESKTOP_CONFIG_B64"
+      - name: Package Setup .exe
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $ver = ((Get-Content pubspec.yaml | Select-String "^version:") -split ":")[1].Trim().Split("+")[0].Trim()
+          New-Item -ItemType Directory -Force -Path release_windows | Out-Null
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
+          & $iscc "/DMyAppVersion=$ver" windows\installer\installer.iss
+          if (-not (Test-Path "release_windows\MusicStream-v$ver-Setup-x64.exe")) { throw "Setup .exe was not produced" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-setup
+          path: release_windows/
+          retention-days: 3
