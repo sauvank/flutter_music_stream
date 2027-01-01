@@ -233,6 +233,8 @@ class _Transport extends StatelessWidget {
   }
 }
 
+/// Spans the current chapter of an audiobook: eighteen hours on one slider
+/// cannot be aimed at. The times then give the whole book on hover.
 class _Progress extends StatelessWidget {
   const _Progress({required this.player});
   final PlayerProvider player;
@@ -264,21 +266,44 @@ class _Progress extends StatelessWidget {
       constraints: const BoxConstraints(maxWidth: 640),
       child: ValueListenableBuilder<Duration>(
         valueListenable: player.positionListenable,
-        builder: (context, position, _) => Row(children: [
-          time(
-              track == null ? '' : formatTime(position), Alignment.centerRight),
-          Expanded(
-            child: SlimSlider(
-              value: total <= 0 ? 0 : position.inMilliseconds / total,
-              label: (value) => formatTime(duration * value),
-              onChangeEnd: track == null || total <= 0
-                  ? null
-                  : (value) => player.seek(duration * value),
+        builder: (context, position, _) {
+          final l10n = context.l10n;
+          final at = position.inMilliseconds;
+          final chapter = track != null && track.isAudiobook
+              ? track.chapterIndexAt(at)
+              : -1;
+          final bounds = chapter >= 0
+              ? track!.chapterBoundsAt(at, total)
+              : (start: 0, end: total);
+          final start = Duration(milliseconds: bounds.start);
+          final span = Duration(milliseconds: bounds.end) - start;
+          final known = track != null && span > Duration.zero;
+          Widget hint(Widget child) => chapter < 0
+              ? child
+              : Tooltip(
+                  message:
+                      '${l10n.chapterPosition(chapter + 1, track!.chapters.length)}\n'
+                      '${formatTime(position)} / ${formatTime(duration)}',
+                  child: child,
+                );
+          return Row(children: [
+            hint(time(track == null ? '' : formatTime(position - start),
+                Alignment.centerRight)),
+            Expanded(
+              child: SlimSlider(
+                // A drag must not carry over to the next chapter.
+                key: ValueKey('${track?.id}#$chapter'),
+                value: known
+                    ? (position - start).inMilliseconds / span.inMilliseconds
+                    : 0,
+                label: (value) => formatTime(span * value),
+                onChangeEnd:
+                    known ? (value) => player.seek(start + span * value) : null,
+              ),
             ),
-          ),
-          time(track == null || total <= 0 ? '' : formatTime(duration),
-              Alignment.centerLeft),
-        ]),
+            hint(time(known ? formatTime(span) : '', Alignment.centerLeft)),
+          ]);
+        },
       ),
     );
   }

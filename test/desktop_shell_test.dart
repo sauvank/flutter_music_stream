@@ -199,6 +199,30 @@ void main() {
     expect(app.navigator.page.view, DesktopView.home);
   });
 
+  testWidgets('the bar of an audiobook spans its current chapter',
+      (tester) async {
+    final app = await harness();
+    final book = _tracks.last;
+    await app.player.playTrack(book, [book]);
+    await app.show(tester);
+    final bar = find.byKey(const ValueKey('book#0'));
+    expect(bar, findsOneWidget);
+    expect(find.byTooltip('Chapitre 1/2\n0:00 / 3:21'), findsNWidgets(2));
+    await tester.tapAt(tester.getCenter(bar));
+    await settle(tester);
+    // Half of the first minute, not half of the book.
+    expect(app.player.position.inSeconds, closeTo(30, 1));
+
+    app.audio.emitPosition(const Duration(seconds: 70));
+    await settle(tester);
+    expect(find.byTooltip('Chapitre 2/2\n1:10 / 3:21'), findsNWidgets(2));
+    expect(find.text('0:10'), findsOneWidget);
+    await tester.tapAt(tester.getCenter(find.byKey(const ValueKey('book#1'))));
+    await settle(tester);
+    // Halfway between 1:00 and 3:21.
+    expect(app.player.position.inSeconds, closeTo(130, 2));
+  });
+
   testWidgets('volume is muted and restored', (tester) async {
     final app = await harness();
     await app.player.setVolume(.6);

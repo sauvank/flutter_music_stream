@@ -104,6 +104,18 @@ class MusicTrack {
     return found;
   }
 
+  /// Bounds of the chapter containing [positionMs], or of the whole track of
+  /// [totalMs] without chapters.
+  ({int start, int end}) chapterBoundsAt(int positionMs, int totalMs) {
+    final index = chapterIndexAt(positionMs);
+    return (
+      start: index >= 0 ? chapters[index].startMs : 0,
+      end: index >= 0 && index + 1 < chapters.length
+          ? chapters[index + 1].startMs
+          : totalMs,
+    );
+  }
+
   MusicTrack copyWith({
     bool? favorite,
     int? lastPositionMs,

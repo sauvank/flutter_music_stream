@@ -1,5 +1,9 @@
 # Historique
 
+## 2027-01-01 — Barre de lecture par chapitre (PC)
+
+- Livre audio : la barre du bas couvre le chapitre en cours, comme sur téléphone, et non plus tout le livre. Survoler un des temps affiche le numéro du chapitre et la position dans le livre. Sans chapitres connus, elle couvre encore le fichier entier.
+
 ## 2027-01-01 — Synchroniser sans passer par les réglages
 
 - « Synchroniser maintenant » est accessible depuis la barre du haut (PC) et le menu ⋮ de la bibliothèque (téléphone), dès que la synchro est activée. Un message donne le résultat.

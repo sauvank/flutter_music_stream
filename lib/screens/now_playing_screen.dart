@@ -539,10 +539,8 @@ class _AudiobookPanel extends StatelessWidget {
                 : track.durationMs ?? 0;
             final chapters = track.chapters;
             final index = track.chapterIndexAt(position.inMilliseconds);
-            final start = index >= 0 ? chapters[index].startMs : 0;
-            final end = index >= 0 && index + 1 < chapters.length
-                ? chapters[index + 1].startMs
-                : total;
+            final (:start, :end) =
+                track.chapterBoundsAt(position.inMilliseconds, total);
             final span = end - start > 0 ? end - start : 1;
             final inChapter =
                 (position.inMilliseconds - start).clamp(0, span).toInt();
