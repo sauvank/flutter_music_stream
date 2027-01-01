@@ -38,7 +38,7 @@ Future<void> syncNowWithFeedback(BuildContext context) async {
     ..showSnackBar(SnackBar(content: Text(message)));
 }
 
-/// Shortcut to [syncNowWithFeedback], absent while sync is not set up.
+/// Shortcut to [syncNowWithFeedback], or to the setup while sync is off.
 class SyncNowButton extends StatelessWidget {
   const SyncNowButton({super.key, this.color});
   final Color? color;
@@ -46,7 +46,15 @@ class SyncNowButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final sync = context.watch<SyncProvider?>();
-    if (sync == null || !sync.enabled) return const SizedBox.shrink();
+    if (sync == null) return const SizedBox.shrink();
+    if (!sync.enabled) {
+      return IconButton(
+        tooltip: context.l10n.encryptedSync,
+        color: color,
+        onPressed: () => showSyncSheet(context),
+        icon: const Icon(Icons.sync_disabled_rounded),
+      );
+    }
     return IconButton(
       tooltip: '${context.l10n.syncNow}\n${syncStatusText(context, sync)}',
       color: color,

@@ -257,7 +257,7 @@ void main() {
     expect(device.sync.settings, isNull);
   });
 
-  testWidgets('the sync shortcut appears once set up and reports the outcome',
+  testWidgets('the sync shortcut leads to the setup, then syncs and reports the outcome',
       (tester) async {
     final server = _MemoryRemote();
     final device = (await tester.runAsync(() => _Device.create(server)))!;
@@ -270,7 +270,8 @@ void main() {
         home: Scaffold(body: SyncNowButton()),
       ),
     ));
-    expect(find.byType(IconButton), findsNothing);
+    expect(find.byIcon(Icons.sync_disabled_rounded), findsOneWidget);
+    expect(find.byIcon(Icons.sync_rounded), findsNothing);
 
     Future<void> tapSync() async {
       await tester.runAsync(() async {
