@@ -3,6 +3,7 @@
 ## 2027-01-01 — Images des scènes des livres audio
 
 - Livre audio : si le guide en contient, l’image de la scène en cours remplace la pochette (écran Lecture, panneau PC). La toucher l’ouvre en plein écran, avec les scènes déjà passées ; un onglet « Scènes » les liste dans le guide. Aucune scène à venir n’est visible.
+- Guide de Dune : textes corrigés d’après le livre, 29 portraits et 148 scènes ajoutés. Pas encore essayé dans l’application installée.
 
 ## 2027-01-01 — Résumé et personnages des livres audio
 
