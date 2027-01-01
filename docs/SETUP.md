@@ -45,8 +45,8 @@ firebase apps:sdkconfig IOS <appId iOS> -o ios/Runner/GoogleService-Info.plist
 ## Publication Google Play automatique
 
 `.github/workflows/release.yml` construit l’`.aab` signé et l’envoie à Google
-Play à chaque tag `v*` (créé par `scripts/bump_and_push.sh`), sur la piste
-**internal**. Lancer le workflow à la main (« Run workflow ») permet de choisir
+Play à chaque tag `v*` (créé par `scripts/bump_and_push.sh`), sur les pistes
+**internal** (essai immédiat par les testeurs) et **production**. Lancer le workflow à la main (« Run workflow ») permet de choisir
 une autre piste (`alpha`, `beta`, `production`).
 
 Secrets GitHub du dépôt :

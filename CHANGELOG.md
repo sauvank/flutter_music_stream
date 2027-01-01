@@ -1,5 +1,9 @@
 # Historique
 
+## 2027-01-02 — Publication Play
+
+- Chaque version part sur les pistes interne et production, pour pouvoir l’essayer sans attendre l’examen de Google.
+
 ## 2027-01-01 — Livres audio : mode diapo
 
 - Nouveau mode « Diapo » en plein écran : illustration de la scène, personnages présents et texte qui suit la voix, chacun au choix, avec les commandes toujours visibles. L’écran reste allumé pendant la lecture ; Échap ou la croix pour sortir.

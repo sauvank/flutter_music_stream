@@ -13,8 +13,8 @@ on:
         description: 'Tag de la version (ex: v0.1.70)'
         required: true
       track:
-        description: Play track (internal, alpha, beta, production)
-        default: production
+        description: Play track(s), comma separated (internal, alpha, beta, production)
+        default: internal,production
         required: true
 
 permissions:
@@ -169,7 +169,7 @@ jobs:
           serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
           packageName: com.sauvank.musicstream
           releaseFiles: app-release.aab
-          tracks: ${{ inputs.track || 'production' }}
+          tracks: ${{ inputs.track || 'internal,production' }}
           status: completed
 
   github-release:
