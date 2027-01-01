@@ -1467,6 +1467,40 @@ class AppLocalizationsFr extends AppLocalizations {
   String get syncPassphrase => 'Phrase secrète';
 
   @override
+  String get syncNewPassphrase => 'Nouvelle phrase secrète';
+
+  @override
+  String get syncChangePassphrase => 'Changer la phrase secrète';
+
+  @override
+  String get syncChangePassphraseBody =>
+      'L’ancienne n’est pas demandée et rien n’est perdu. Vos autres appareils demanderont la nouvelle.';
+
+  @override
+  String get syncChangePassphraseAction => 'Changer';
+
+  @override
+  String get syncPassphraseChanged =>
+      'La phrase secrète a été changée sur un autre appareil. Ouvrez la synchronisation chiffrée et entrez la nouvelle.';
+
+  @override
+  String get syncForgotPassphrase => 'Phrase secrète oubliée ?';
+
+  @override
+  String get syncForgotPassphraseBody =>
+      'Personne ne peut la retrouver, mais vous pouvez en choisir une autre.\n\nUn autre appareil se synchronise encore : sur celui-ci, ouvrez Réglages → Synchronisation chiffrée → Changer la phrase secrète, puis entrez la nouvelle ici. Rien n’est perdu.\n\nAucun autre appareil ne se synchronise : repartez de celui-ci.';
+
+  @override
+  String get syncStartOver => 'Repartir de cet appareil';
+
+  @override
+  String get syncStartOverBody =>
+      'Les données synchronisées du compte seront définitivement remplacées par celles de cet appareil : favoris, écoutes, positions, playlists et serveurs. Ce qui n’existe que dans le compte sera perdu. Vos fichiers audio ne sont pas touchés.';
+
+  @override
+  String get syncStartOverAction => 'Tout remplacer';
+
+  @override
   String get syncPassphraseConfirm => 'Confirmer la phrase secrète';
 
   @override

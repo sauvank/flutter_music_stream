@@ -172,7 +172,74 @@ class SyncProvider extends ChangeNotifier {
         }
       });
 
-  Future<void> syncNow() => _run(_sync);
+  Future<void> syncNow() => _run(() async {
+        try {
+          await _sync();
+        } on SyncPassphraseException {
+          // This device's key opened the data before: it was replaced since.
+          // Forgetting it makes the sheet ask for the new passphrase.
+          await _service.clear();
+          settings = null;
+          history = const [];
+          throw const SyncPassphraseChangedException();
+        }
+      });
+
+  /// Locks the synced data with a new passphrase. The old one is not needed:
+  /// this device still holds the key.
+  Future<void> changePassphrase(String passphrase) =>
+      _relock(passphrase, (remote) async {
+        final key = await _service.loadKey();
+        if (!enabled || key == null) throw StateError('Sync is not configured');
+        return remote == null
+            ? _localPayload()
+            : SyncPayload.fromJson(
+                await _crypto.open(remote.envelope, key: key));
+      });
+
+  /// For a forgotten passphrase no device can replace: gives up the synced
+  /// data, unreadable here, and starts again from this device's own.
+  Future<void> startOver(String passphrase) =>
+      _relock(passphrase, (_) => _localPayload());
+
+  Future<void> _relock(
+    String passphrase,
+    Future<SyncPayload> Function(RemoteSyncFile? remote) payloadOf,
+  ) {
+    // _run would skip it silently, and the sheet would report a success.
+    if (busy) throw const SyncConflictException();
+    return _run(() async {
+      final uid = _requireUser().uid;
+      final kdf = SyncKdf(salt: SyncCrypto.newSalt(), iterations: _iterations);
+      final key = await _deriveKey(passphrase, kdf);
+      for (var attempt = 0;; attempt++) {
+        final remote = await _remote.download(uid);
+        final payload = await payloadOf(remote);
+        final envelope =
+            await _crypto.seal(payload.toJson(), key: key, kdf: kdf);
+        try {
+          await _remote.upload(uid, envelope, replacing: remote);
+          break;
+        } on SyncConflictException {
+          if (attempt >= 2) rethrow;
+        }
+      }
+      _preparedRemote = null;
+      _hasPreparedRemote = false;
+      await _service.saveKey(key);
+      settings = SyncSettings(uid: uid, kdf: kdf);
+      await _service.saveSettings(settings!);
+      await _sync();
+    });
+  }
+
+  Future<SyncPayload> _localPayload() async {
+    final local = _library.syncSnapshot();
+    final servers = _servers;
+    return servers == null
+        ? local
+        : SyncPayload.merge(local, await servers.syncSnapshot());
+  }
 
   /// Compares an audiobook's local resume point with the synced one when it
   /// is opened. Returns null when sync is off, offline, or nothing newer and
@@ -327,12 +394,7 @@ class SyncProvider extends ChangeNotifier {
           await _crypto.open(remote.envelope, key: key),
         );
       }
-      var localPayload = _library.syncSnapshot();
-      final servers = _servers;
-      if (servers != null) {
-        localPayload =
-            SyncPayload.merge(localPayload, await servers.syncSnapshot());
-      }
+      final localPayload = await _localPayload();
       final changes = _describeChanges(remotePayload, localPayload);
       var merged = SyncPayload.merge(remotePayload, localPayload);
       if (remotePayload.history.isEmpty) {
@@ -379,14 +441,7 @@ class SyncProvider extends ChangeNotifier {
       // importantly when a player saves its pause position). Reconcile those
       // newer local edits before applying the snapshot we just uploaded, or
       // the apply would roll them back before the deferred sync can publish.
-      var latestLocal = _library.syncSnapshot();
-      if (servers != null) {
-        latestLocal = SyncPayload.merge(
-          latestLocal,
-          await servers.syncSnapshot(),
-        );
-      }
-      merged = SyncPayload.merge(merged, latestLocal);
+      merged = SyncPayload.merge(merged, await _localPayload());
       await _library.applySync(merged);
       await _servers?.applySync(merged);
       settings = current.copyWith(

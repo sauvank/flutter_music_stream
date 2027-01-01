@@ -72,6 +72,7 @@ class SyncNowButton extends StatelessWidget {
 String _syncErrorMessage(AppLocalizations l10n, Object error) =>
     switch (error) {
       SyncPassphraseException() => l10n.syncWrongPassphrase,
+      SyncPassphraseChangedException() => l10n.syncPassphraseChanged,
       SyncConflictException() => l10n.syncConflict,
       _ => '${l10n.syncFailed} (${_describe(error)})',
     };
@@ -171,6 +172,8 @@ class _SyncSheetState extends State<_SyncSheet> {
   Widget build(BuildContext context) {
     final sync = context.watch<SyncProvider>();
     final l10n = context.l10n;
+    // Looked up again should this device be locked out later.
+    if (sync.enabled) _hasSyncedData = null;
     return Padding(
       padding: EdgeInsets.fromLTRB(
         24,
@@ -262,6 +265,18 @@ class _SyncSheetState extends State<_SyncSheet> {
       else
         for (final entry in sync.history.take(10))
           _SyncHistoryTile(entry: entry),
+      TextButton(
+        onPressed: sync.busy
+            ? null
+            : () => _newPassphrase(
+                  context,
+                  title: l10n.syncChangePassphrase,
+                  message: l10n.syncChangePassphraseBody,
+                  action: l10n.syncChangePassphraseAction,
+                  apply: sync.changePassphrase,
+                ),
+        child: Text(l10n.syncChangePassphrase),
+      ),
       TextButton(
         onPressed: sync.busy ? null : sync.disable,
         child: Text(l10n.syncDisable),
@@ -508,8 +523,61 @@ class _SyncSheetState extends State<_SyncSheet> {
               : const Icon(Icons.lock_outline_rounded),
           label: Text(hasSyncedData ? l10n.syncUnlock : l10n.syncEnable),
         ),
+        if (hasSyncedData)
+          TextButton(
+            onPressed: sync.busy ? null : () => _forgotten(context, sync),
+            child: Text(l10n.syncForgotPassphrase),
+          ),
       ],
     );
+  }
+
+  /// The lossless way first; starting over is the last resort.
+  Future<void> _forgotten(BuildContext context, SyncProvider sync) async {
+    final l10n = context.l10n;
+    final startOver = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(l10n.syncForgotPassphrase),
+        content: SingleChildScrollView(
+          child: Text(l10n.syncForgotPassphraseBody),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text(l10n.syncStartOver),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text(MaterialLocalizations.of(context).okButtonLabel),
+          ),
+        ],
+      ),
+    );
+    if (startOver != true || !context.mounted) return;
+    await _newPassphrase(
+      context,
+      title: l10n.syncStartOver,
+      message: l10n.syncStartOverBody,
+      action: l10n.syncStartOverAction,
+      apply: sync.startOver,
+    );
+  }
+
+  Future<void> _newPassphrase(
+    BuildContext context, {
+    required String title,
+    required String message,
+    required String action,
+    required Future<void> Function(String passphrase) apply,
+  }) async {
+    final passphrase = await showDialog<String>(
+      context: context,
+      builder: (_) =>
+          _PassphraseDialog(title: title, message: message, action: action),
+    );
+    if (passphrase == null || !context.mounted) return;
+    await _guard(context, () => apply(passphrase));
   }
 
   Future<void> _enable(
@@ -568,4 +636,99 @@ class _SyncSheetState extends State<_SyncSheet> {
         SyncAuthError.network => l10n.syncAuthNetwork,
         SyncAuthError.cancelled || SyncAuthError.unknown => l10n.syncAuthFailed,
       };
+}
+
+/// Asks twice for a new passphrase and returns it.
+class _PassphraseDialog extends StatefulWidget {
+  const _PassphraseDialog({
+    required this.title,
+    required this.message,
+    required this.action,
+  });
+  final String title;
+  final String message;
+  final String action;
+
+  @override
+  State<_PassphraseDialog> createState() => _PassphraseDialogState();
+}
+
+class _PassphraseDialogState extends State<_PassphraseDialog> {
+  final _passphrase = TextEditingController();
+  final _confirmation = TextEditingController();
+  bool _visible = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _passphrase.dispose();
+    _confirmation.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final l10n = context.l10n;
+    final passphrase = _passphrase.text;
+    final error = passphrase.length < 8
+        ? l10n.syncPassphraseTooShort
+        : passphrase != _confirmation.text
+            ? l10n.syncPassphraseMismatch
+            : null;
+    if (error == null) return Navigator.of(context).pop(passphrase);
+    setState(() => _error = error);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return AlertDialog(
+      title: Text(widget.title),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(widget.message),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _passphrase,
+              obscureText: !_visible,
+              autocorrect: false,
+              enableSuggestions: false,
+              decoration: InputDecoration(
+                labelText: l10n.syncNewPassphrase,
+                suffixIcon: IconButton(
+                  tooltip: _visible ? l10n.hidePassphrase : l10n.showPassphrase,
+                  onPressed: () => setState(() => _visible = !_visible),
+                  icon: Icon(_visible
+                      ? Icons.visibility_off_outlined
+                      : Icons.visibility_outlined),
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _confirmation,
+              obscureText: !_visible,
+              autocorrect: false,
+              enableSuggestions: false,
+              onSubmitted: (_) => _submit(),
+              decoration: InputDecoration(
+                labelText: l10n.syncPassphraseConfirm,
+                errorText: _error,
+                errorMaxLines: 2,
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(MaterialLocalizations.of(context).cancelButtonLabel),
+        ),
+        FilledButton(onPressed: _submit, child: Text(widget.action)),
+      ],
+    );
+  }
 }

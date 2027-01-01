@@ -221,6 +221,61 @@ void main() {
     expect(b.sync.busy, isFalse);
   });
 
+  test('a new passphrase keeps the data and locks the other devices out',
+      () async {
+    final server = _MemoryRemote();
+    final phone = await _Device.create(server);
+    final pc = await _Device.create(server);
+    await phone.library.toggleFavorite('shared');
+    await phone.sync.enable('forgotten passphrase');
+    await pc.sync.enable('forgotten passphrase');
+
+    await phone.sync.changePassphrase('brand new passphrase');
+    await phone.sync.syncNow();
+
+    final revision = server.revision;
+    await expectLater(
+        pc.sync.syncNow(), throwsA(isA<SyncPassphraseChangedException>()));
+    expect(server.revision, revision);
+    expect(pc.sync.enabled, isFalse);
+    expect(pc.sync.user, isNotNull);
+    expect(await pc.service.loadKey(), isNull);
+    await expectLater(pc.sync.enable('forgotten passphrase'),
+        throwsA(isA<SyncPassphraseException>()));
+    await pc.sync.enable('brand new passphrase');
+    expect(pc.library.allTracks.single.favorite, isTrue);
+  });
+
+  test('a failed passphrase change keeps the old one working', () async {
+    final server = _MemoryRemote();
+    final device = await _Device.create(server);
+    await device.sync.enable('correct horse battery');
+    server.failUploads = true;
+    await expectLater(
+        device.sync.changePassphrase('brand new passphrase'), throwsStateError);
+    server.failUploads = false;
+    await device.sync.syncNow();
+    expect(device.sync.enabled, isTrue);
+  });
+
+  test('a locked out device can start over from its own data', () async {
+    final server = _MemoryRemote();
+    final lost = await _Device.create(server);
+    await lost.library.createPlaylist('Only there');
+    await lost.sync.enable('forgotten passphrase');
+
+    final pc = await _Device.create(server);
+    await pc.library.toggleFavorite('shared');
+    expect(await pc.sync.accountHasSyncedData(), isTrue);
+    await pc.sync.startOver('brand new passphrase');
+    expect(pc.sync.enabled, isTrue);
+    expect(pc.library.playlists, isEmpty);
+
+    final other = await _Device.create(server);
+    await other.sync.enable('brand new passphrase');
+    expect(other.library.allTracks.single.favorite, isTrue);
+  });
+
   test('setup detects whether the account already has synced data', () async {
     final server = _MemoryRemote();
     final first = await _Device.create(server);
@@ -257,7 +312,8 @@ void main() {
     expect(device.sync.settings, isNull);
   });
 
-  testWidgets('the sync shortcut leads to the setup, then syncs and reports the outcome',
+  testWidgets(
+      'the sync shortcut leads to the setup, then syncs and reports the outcome',
       (tester) async {
     final server = _MemoryRemote();
     final device = (await tester.runAsync(() => _Device.create(server)))!;
@@ -292,6 +348,59 @@ void main() {
     server.failUploads = true;
     await tapSync();
     expect(find.textContaining('Sync failed.'), findsOneWidget);
+  });
+
+  testWidgets('a forgotten passphrase can be replaced from the sheet',
+      (tester) async {
+    final server = _MemoryRemote();
+    final device = (await tester.runAsync(() async {
+      final other = await _Device.create(server);
+      await other.sync.enable('forgotten passphrase');
+      return _Device.create(server);
+    }))!;
+    await tester.pumpWidget(ChangeNotifierProvider<SyncProvider>.value(
+      value: device.sync,
+      child: const MaterialApp(
+        locale: Locale('en'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(body: SyncNowButton()),
+      ),
+    ));
+
+    Future<void> tapText(String text) async {
+      await tester.ensureVisible(find.text(text).last);
+      await tester.pumpAndSettle();
+      await tester.runAsync(() async {
+        await tester.tap(find.text(text).last);
+        await tester.pump();
+        do {
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+        } while (device.sync.busy);
+      });
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> fill(String first, String second) async {
+      final fields = find.descendant(
+          of: find.byType(AlertDialog), matching: find.byType(TextField));
+      await tester.enterText(fields.first, first);
+      await tester.enterText(fields.last, second);
+    }
+
+    await tester.tap(find.byType(IconButton));
+    await tester.pumpAndSettle();
+    await tapText('Forgot your passphrase?');
+    await tapText('Start over from this device');
+    await fill('brand new passphrase', 'something else');
+    await tapText('Replace everything');
+    expect(device.sync.enabled, isFalse);
+    expect(find.byType(AlertDialog), findsOneWidget);
+
+    await fill('brand new passphrase', 'brand new passphrase');
+    await tapText('Replace everything');
+    expect(device.sync.enabled, isTrue);
+    expect(find.text('Change passphrase'), findsOneWidget);
   });
 
   test('legacy WebDAV settings are dropped', () async {

@@ -1431,6 +1431,40 @@ class AppLocalizationsEn extends AppLocalizations {
   String get syncPassphrase => 'Passphrase';
 
   @override
+  String get syncNewPassphrase => 'New passphrase';
+
+  @override
+  String get syncChangePassphrase => 'Change passphrase';
+
+  @override
+  String get syncChangePassphraseBody =>
+      'The old one is not needed and nothing is lost. Your other devices will ask for the new one.';
+
+  @override
+  String get syncChangePassphraseAction => 'Change';
+
+  @override
+  String get syncPassphraseChanged =>
+      'The passphrase was changed on another device. Open encrypted sync and enter the new one.';
+
+  @override
+  String get syncForgotPassphrase => 'Forgot your passphrase?';
+
+  @override
+  String get syncForgotPassphraseBody =>
+      'Nobody can recover it, but you can choose another one.\n\nAnother device still syncs: on that device, open Settings → Encrypted sync → Change passphrase, then enter the new one here. Nothing is lost.\n\nNo other device syncs: start over from this one.';
+
+  @override
+  String get syncStartOver => 'Start over from this device';
+
+  @override
+  String get syncStartOverBody =>
+      'The account’s synced data will be permanently replaced with this device’s: favorites, plays, positions, playlists and servers. Anything that only exists in the account will be lost. Your audio files are not affected.';
+
+  @override
+  String get syncStartOverAction => 'Replace everything';
+
+  @override
   String get syncPassphraseConfirm => 'Confirm passphrase';
 
   @override

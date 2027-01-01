@@ -2342,6 +2342,66 @@ abstract class AppLocalizations {
   /// **'Phrase secrète'**
   String get syncPassphrase;
 
+  /// No description provided for @syncNewPassphrase.
+  ///
+  /// In fr, this message translates to:
+  /// **'Nouvelle phrase secrète'**
+  String get syncNewPassphrase;
+
+  /// No description provided for @syncChangePassphrase.
+  ///
+  /// In fr, this message translates to:
+  /// **'Changer la phrase secrète'**
+  String get syncChangePassphrase;
+
+  /// No description provided for @syncChangePassphraseBody.
+  ///
+  /// In fr, this message translates to:
+  /// **'L’ancienne n’est pas demandée et rien n’est perdu. Vos autres appareils demanderont la nouvelle.'**
+  String get syncChangePassphraseBody;
+
+  /// No description provided for @syncChangePassphraseAction.
+  ///
+  /// In fr, this message translates to:
+  /// **'Changer'**
+  String get syncChangePassphraseAction;
+
+  /// No description provided for @syncPassphraseChanged.
+  ///
+  /// In fr, this message translates to:
+  /// **'La phrase secrète a été changée sur un autre appareil. Ouvrez la synchronisation chiffrée et entrez la nouvelle.'**
+  String get syncPassphraseChanged;
+
+  /// No description provided for @syncForgotPassphrase.
+  ///
+  /// In fr, this message translates to:
+  /// **'Phrase secrète oubliée ?'**
+  String get syncForgotPassphrase;
+
+  /// No description provided for @syncForgotPassphraseBody.
+  ///
+  /// In fr, this message translates to:
+  /// **'Personne ne peut la retrouver, mais vous pouvez en choisir une autre.\n\nUn autre appareil se synchronise encore : sur celui-ci, ouvrez Réglages → Synchronisation chiffrée → Changer la phrase secrète, puis entrez la nouvelle ici. Rien n’est perdu.\n\nAucun autre appareil ne se synchronise : repartez de celui-ci.'**
+  String get syncForgotPassphraseBody;
+
+  /// No description provided for @syncStartOver.
+  ///
+  /// In fr, this message translates to:
+  /// **'Repartir de cet appareil'**
+  String get syncStartOver;
+
+  /// No description provided for @syncStartOverBody.
+  ///
+  /// In fr, this message translates to:
+  /// **'Les données synchronisées du compte seront définitivement remplacées par celles de cet appareil : favoris, écoutes, positions, playlists et serveurs. Ce qui n’existe que dans le compte sera perdu. Vos fichiers audio ne sont pas touchés.'**
+  String get syncStartOverBody;
+
+  /// No description provided for @syncStartOverAction.
+  ///
+  /// In fr, this message translates to:
+  /// **'Tout remplacer'**
+  String get syncStartOverAction;
+
   /// No description provided for @syncPassphraseConfirm.
   ///
   /// In fr, this message translates to:

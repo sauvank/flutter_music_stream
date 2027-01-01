@@ -1,5 +1,10 @@
 # Historique
 
+## 2027-01-01 — Phrase secrète oubliée
+
+- Synchro : « Changer la phrase secrète » sur un appareil encore synchronisé, sans l’ancienne et sans perte ; les autres appareils demandent alors la nouvelle au lieu d’échouer en silence.
+- Synchro : « Phrase secrète oubliée ? » sur un appareil verrouillé explique cette voie et, en dernier recours, remplace les données du compte par celles de l’appareil.
+
 ## 2027-01-01 — Chapitre en cours mieux visible
 
 - Livre audio : dans la liste des chapitres, celui en cours a un fond coloré, une icône et un titre en gras (PC et téléphone). Sur téléphone, la liste s’ouvre directement dessus.

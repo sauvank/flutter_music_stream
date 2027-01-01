@@ -7,6 +7,11 @@ class SyncPassphraseException implements Exception {
   const SyncPassphraseException();
 }
 
+/// The synced data was locked with a new passphrase on another device.
+class SyncPassphraseChangedException implements Exception {
+  const SyncPassphraseChangedException();
+}
+
 /// Key derivation parameters stored in clear next to the cipher text, so
 /// every device derives the same key from the same passphrase.
 class SyncKdf {
