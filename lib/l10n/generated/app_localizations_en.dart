@@ -2140,4 +2140,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get guideTextRetry => 'Try again';
+
+  @override
+  String get slideshow => 'Slideshow';
+
+  @override
+  String get slideshowPicture => 'Picture';
 }

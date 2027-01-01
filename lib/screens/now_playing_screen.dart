@@ -14,6 +14,7 @@ import '../widgets/artwork_scheme.dart';
 import '../widgets/audio_visualizer.dart';
 import '../widgets/book_guide_panel.dart';
 import '../widgets/book_bookmarks.dart';
+import '../widgets/book_slideshow.dart';
 import '../widgets/book_characters.dart';
 import '../widgets/book_resume.dart';
 import '../widgets/book_scene.dart';
@@ -703,12 +704,18 @@ class _AudiobookPanel extends StatelessWidget {
                 icon: const Icon(Icons.list_rounded),
                 label: Text(l10n.chapters),
               ),
-            if (context.watch<BookGuideProvider>().guideOf(track) != null)
+            if (context.watch<BookGuideProvider>().guideOf(track) != null) ...[
               OutlinedButton.icon(
                 onPressed: () => showBookGuideSheet(context),
                 icon: const Icon(Icons.auto_stories_outlined),
                 label: Text(l10n.guideOpen),
               ),
+              OutlinedButton.icon(
+                onPressed: () => showBookSlideshow(context),
+                icon: const Icon(Icons.slideshow_rounded),
+                label: Text(l10n.slideshow),
+              ),
+            ],
             OutlinedButton.icon(
               onPressed: () => showBookBookmarksSheet(context, track),
               icon: const Icon(Icons.bookmarks_outlined),

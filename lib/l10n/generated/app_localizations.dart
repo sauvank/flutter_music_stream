@@ -3505,6 +3505,18 @@ abstract class AppLocalizations {
   /// In fr, this message translates to:
   /// **'Réessayer'**
   String get guideTextRetry;
+
+  /// No description provided for @slideshow.
+  ///
+  /// In fr, this message translates to:
+  /// **'Diapo'**
+  String get slideshow;
+
+  /// No description provided for @slideshowPicture.
+  ///
+  /// In fr, this message translates to:
+  /// **'Illustration'**
+  String get slideshowPicture;
 }
 
 class _AppLocalizationsDelegate

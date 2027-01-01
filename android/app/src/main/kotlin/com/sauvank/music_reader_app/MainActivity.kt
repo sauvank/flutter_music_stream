@@ -1,6 +1,7 @@
 package com.sauvank.musicstream
 
 import android.media.MediaCodecList
+import android.view.WindowManager
 import androidx.media3.decoder.ffmpeg.FfmpegLibrary
 import androidx.mediarouter.app.SystemOutputSwitcherDialogController
 import com.google.android.play.core.appupdate.AppUpdateManagerFactory
@@ -83,6 +84,17 @@ class MainActivity : AudioServiceActivity() {
                     else -> result.notImplemented()
                 }
             }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, DISPLAY_CHANNEL)
+            .setMethodCallHandler { call, result ->
+                if (call.method != "set") {
+                    result.notImplemented()
+                    return@setMethodCallHandler
+                }
+                val awake = WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+                if (call.argument<Boolean>("awake") == true) window.addFlags(awake)
+                else window.clearFlags(awake)
+                result.success(null)
+            }
         visualizer?.stop()
         visualizer = AudioVisualizer(flutterEngine.dartExecutor.binaryMessenger)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, OUTPUT_CHANNEL)
@@ -110,6 +122,7 @@ class MainActivity : AudioServiceActivity() {
         private const val UPDATE_CHANNEL = "com.sauvank.musicstream/updates"
         private const val WIDGET_CHANNEL = "com.sauvank.musicstream/widget"
         private const val OUTPUT_CHANNEL = "com.sauvank.musicstream/output"
+        private const val DISPLAY_CHANNEL = "com.sauvank.musicstream/display"
         private const val DOWNLOADS_CHANNEL = "com.sauvank.musicstream/downloads"
 
         /** Whether this process hosts the Flutter engine that plays audio. */

@@ -1,5 +1,7 @@
 #include "flutter_window.h"
 
+#include <flutter/standard_method_codec.h>
+
 #include <optional>
 
 #include "flutter/generated_plugin_registrant.h"
@@ -27,6 +29,34 @@ bool FlutterWindow::OnCreate() {
   RegisterPlugins(flutter_controller_->engine());
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
+  display_ = std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
+      flutter_controller_->engine()->messenger(),
+      "com.sauvank.musicstream/display",
+      &flutter::StandardMethodCodec::GetInstance());
+  display_->SetMethodCallHandler(
+      [this](const flutter::MethodCall<flutter::EncodableValue>& call,
+             std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>>
+                 result) {
+        const auto* args =
+            std::get_if<flutter::EncodableMap>(call.arguments());
+        if (call.method_name() != "set" || !args) {
+          result->NotImplemented();
+          return;
+        }
+        auto flag = [args](const char* name) {
+          auto found = args->find(flutter::EncodableValue(name));
+          if (found == args->end()) return false;
+          const bool* value = std::get_if<bool>(&found->second);
+          return value && *value;
+        };
+        SetFullScreen(flag("fullScreen"));
+        SetThreadExecutionState(flag("awake")
+                                    ? ES_CONTINUOUS | ES_DISPLAY_REQUIRED |
+                                          ES_SYSTEM_REQUIRED
+                                    : ES_CONTINUOUS);
+        result->Success();
+      });
+
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
     this->Show();
   });
@@ -39,7 +69,35 @@ bool FlutterWindow::OnCreate() {
   return true;
 }
 
+void FlutterWindow::SetFullScreen(bool full_screen) {
+  HWND window = GetHandle();
+  if (full_screen == full_screen_ || !window) {
+    return;
+  }
+  if (full_screen) {
+    MONITORINFO monitor = {sizeof(MONITORINFO)};
+    if (!GetWindowPlacement(window, &placement_before_) ||
+        !GetMonitorInfo(MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST),
+                        &monitor)) {
+      return;
+    }
+    style_before_ = GetWindowLongPtr(window, GWL_STYLE);
+    SetWindowLongPtr(window, GWL_STYLE, style_before_ & ~WS_OVERLAPPEDWINDOW);
+    const RECT& area = monitor.rcMonitor;
+    SetWindowPos(window, HWND_TOP, area.left, area.top, area.right - area.left,
+                 area.bottom - area.top, SWP_NOOWNERZORDER | SWP_FRAMECHANGED);
+  } else {
+    SetWindowLongPtr(window, GWL_STYLE, style_before_);
+    SetWindowPlacement(window, &placement_before_);
+    SetWindowPos(window, nullptr, 0, 0, 0, 0,
+                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOOWNERZORDER |
+                     SWP_FRAMECHANGED);
+  }
+  full_screen_ = full_screen;
+}
+
 void FlutterWindow::OnDestroy() {
+  display_ = nullptr;
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
   }

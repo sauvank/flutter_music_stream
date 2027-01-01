@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:music_reader_app/l10n/l10n.dart';
 import 'package:music_reader_app/models/book_guide.dart';
@@ -15,6 +16,7 @@ import 'package:music_reader_app/services/playlist_service.dart';
 import 'package:music_reader_app/widgets/book_bookmarks.dart';
 import 'package:music_reader_app/widgets/book_characters.dart';
 import 'package:music_reader_app/widgets/book_guide_panel.dart';
+import 'package:music_reader_app/widgets/book_slideshow.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -86,7 +88,11 @@ void main() {
     player = PlayerProvider(audioPlayer: audio, fadeDuration: Duration.zero);
     addTearDown(player.dispose);
     final track = MusicTrack(
-        id: 'b', title: 'b', uri: 'file:///b.m4b', addedAt: DateTime.utc(2026));
+        id: 'b',
+        title: 'b',
+        uri: 'file:///b.m4b',
+        durationMs: 1000000,
+        addedAt: DateTime.utc(2026));
     await player.playTrack(track, [track]);
     audio.emitPosition(const Duration(seconds: 30));
     await tester.pumpWidget(MultiProvider(
@@ -202,6 +208,61 @@ void main() {
     await tester.tapOnText(find.textRange.ofSubstring('Bob').first);
     await tester.pumpAndSettle();
     expect(find.text('About Bob'), findsOneWidget);
+  });
+
+  testWidgets('the slideshow shows what is chosen, and keeps the controls',
+      (tester) async {
+    final display = <Object?>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        const MethodChannel('com.sauvank.musicstream/display'), (call) async {
+      display.add(call.arguments);
+      return null;
+    });
+    await show(
+      tester,
+      Builder(
+        builder: (context) => TextButton(
+          onPressed: () => showBookSlideshow(context),
+          child: const Text('open'),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    // A phone upright, lying down, and a computer.
+    for (final size in const [
+      Size(340, 740),
+      Size(740, 340),
+      Size(1600, 900)
+    ]) {
+      tester.view.physicalSize = size;
+      await tester.pumpAndSettle();
+      expect(find.text('Line 3.'), findsOneWidget);
+      expect(find.text('Line 4.'), findsNothing);
+      expect(find.text('Bob'), findsOneWidget);
+      for (final part in ['Illustration', 'Personnages', 'Texte']) {
+        await tester.tap(find.widgetWithText(FilterChip, part));
+        await tester.pumpAndSettle();
+        expect(find.byTooltip('Pause'), findsOneWidget);
+        expect(find.byType(Slider), findsOneWidget);
+      }
+      expect(find.text('Line 3.'), findsNothing);
+      expect(find.text('Bob'), findsNothing);
+      // The words alone: the text to scroll, with what comes next.
+      await tester.tap(find.widgetWithText(FilterChip, 'Texte'));
+      await tester.pumpAndSettle();
+      expect(find.text('Line 4.'), findsOneWidget);
+      for (final part in ['Illustration', 'Personnages']) {
+        await tester.tap(find.widgetWithText(FilterChip, part));
+      }
+      await tester.pumpAndSettle();
+    }
+    expect(display, [
+      {'fullScreen': true, 'awake': true},
+    ]);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.text('open'), findsOneWidget);
+    expect(display.last, {'fullScreen': false, 'awake': false});
   });
 
   test('a name is tied to its character from its own moment on', () {

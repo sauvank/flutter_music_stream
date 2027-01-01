@@ -2185,4 +2185,10 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get guideTextRetry => 'Réessayer';
+
+  @override
+  String get slideshow => 'Diapo';
+
+  @override
+  String get slideshowPicture => 'Illustration';
 }

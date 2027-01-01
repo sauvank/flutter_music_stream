@@ -10,6 +10,7 @@ import '../../providers/book_guide_provider.dart';
 import '../../providers/library_provider.dart';
 import '../../providers/player_provider.dart';
 import '../../widgets/book_bookmarks.dart';
+import '../../widgets/book_slideshow.dart';
 import '../../widgets/track_artwork.dart';
 import '../now_playing_screen.dart';
 import 'desktop_navigation.dart';
@@ -370,8 +371,18 @@ class _Tools extends StatelessWidget {
           l10n.nowPlayingView),
       if (track == null || !track.isAudiobook)
         toggle(DesktopPanel.lyrics, Icons.lyrics_outlined, l10n.lyrics)
-      else if (context.watch<BookGuideProvider>().guideOf(track) != null)
+      else if (context.watch<BookGuideProvider>().guideOf(track) != null) ...[
         toggle(DesktopPanel.guide, Icons.auto_stories_outlined, l10n.guideOpen),
+        IconButton(
+          tooltip: l10n.slideshow,
+          iconSize: 19,
+          constraints: const BoxConstraints.tightFor(width: 34, height: 36),
+          padding: EdgeInsets.zero,
+          color: colors.muted,
+          onPressed: () => showBookSlideshow(context),
+          icon: const Icon(Icons.slideshow_rounded),
+        ),
+      ],
       toggle(DesktopPanel.queue, Icons.queue_music_rounded, l10n.queue),
       const SizedBox(width: 4),
       Flexible(

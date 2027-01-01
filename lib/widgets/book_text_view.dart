@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -19,10 +20,12 @@ class BookTextView extends StatefulWidget {
       {super.key,
       required this.track,
       required this.guide,
-      required this.file});
+      required this.file,
+      this.fontSize});
   final MusicTrack track;
   final BookGuide guide;
   final String file;
+  final double? fontSize;
 
   @override
   State<BookTextView> createState() => _BookTextViewState();
@@ -41,33 +44,7 @@ class _BookTextViewState extends State<BookTextView> {
   int _index = -1;
   bool _following = true;
 
-  /// Names of the characters met so far, and whom they stand for.
-  Map<String, String> _names = const {};
-  RegExp? _anyName;
-
-  void _readNames() {
-    final names = widget.guide.namesAt(_position);
-    if (names.length == _names.length &&
-        names.entries.every((name) => _names[name.key] == name.value)) {
-      return;
-    }
-    _names = names;
-    // Longest first: « Liet-Kynes » is not « Liet ».
-    final any = (names.keys.toList()
-          ..sort((a, b) => b.length.compareTo(a.length)))
-        .map(RegExp.escape)
-        .join('|');
-    _anyName = names.isEmpty
-        ? null
-        : RegExp('(?<![\\p{L}\\p{N}-])(?:$any)(?![\\p{L}\\p{N}-])',
-            unicode: true);
-  }
-
-  void _openCard(String name) {
-    final known = widget.guide.at(_position).characters;
-    final index = known.indexWhere((one) => one.character.id == _names[name]);
-    if (index >= 0) showBookCharacters(context, widget.track, known, index);
-  }
+  late final _names = _Names(widget.track, widget.guide);
 
   @override
   void initState() {
@@ -99,13 +76,7 @@ class _BookTextViewState extends State<BookTextView> {
     }
   }
 
-  /// A book not opened yet stands at 0:00: its bookmark tells better.
-  int get _position {
-    final position = _player.positionListenable.value.inMilliseconds;
-    if (position > 0) return position;
-    final library = context.read<LibraryProvider>();
-    return (library.trackById(widget.track.id) ?? widget.track).lastPositionMs;
-  }
+  int get _position => _positionOf(context, _player, widget.track);
 
   void _move() {
     final text = _text;
@@ -157,7 +128,7 @@ class _BookTextViewState extends State<BookTextView> {
         child: Text(l10n.guideTooEarly, textAlign: TextAlign.center),
       );
     }
-    _readNames();
+    _names.update(_position);
     final last = text.indexAt(text.lines[_index].fromMs + _ahead);
     return Stack(children: [
       NotificationListener<UserScrollNotification>(
@@ -208,6 +179,7 @@ class _BookTextViewState extends State<BookTextView> {
     final current = index == _index;
     final style = Theme.of(context).textTheme.bodyLarge?.copyWith(
           height: 1.5,
+          fontSize: widget.fontSize,
           color: current
               ? colors.onSurface
               : colors.onSurface.withValues(alpha: .5),
@@ -222,11 +194,145 @@ class _BookTextViewState extends State<BookTextView> {
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
         child: _LineText(
           line: line,
-          names: _anyName,
-          onName: _openCard,
+          names: _names.any,
+          onName: (name) => _names.open(context, name, _position),
           position: current && line.wordsMs.isNotEmpty ? () => _position : null,
           style: style,
         ),
+      ),
+    );
+  }
+}
+
+/// A book not opened yet stands at 0:00: its bookmark tells better.
+int _positionOf(BuildContext context, PlayerProvider player, MusicTrack track) {
+  final position = player.positionListenable.value.inMilliseconds;
+  if (position > 0) return position;
+  final library = context.read<LibraryProvider>();
+  return (library.trackById(track.id) ?? track).lastPositionMs;
+}
+
+/// Names of the characters met so far, and whom they stand for.
+class _Names {
+  _Names(this.track, this.guide);
+  final MusicTrack track;
+  final BookGuide guide;
+  Map<String, String> _ids = const {};
+
+  /// Finds any of them in a text.
+  RegExp? any;
+
+  void update(int positionMs) {
+    final names = guide.namesAt(positionMs);
+    if (mapEquals(names, _ids)) return;
+    _ids = names;
+    // Longest first: « Liet-Kynes » is not « Liet ».
+    final choice = (names.keys.toList()
+          ..sort((a, b) => b.length.compareTo(a.length)))
+        .map(RegExp.escape)
+        .join('|');
+    any = names.isEmpty
+        ? null
+        : RegExp('(?<![\\p{L}\\p{N}-])(?:$choice)(?![\\p{L}\\p{N}-])',
+            unicode: true);
+  }
+
+  void open(BuildContext context, String name, int positionMs) {
+    final known = guide.at(positionMs).characters;
+    final index = known.indexWhere((one) => one.character.id == _ids[name]);
+    if (index >= 0) showBookCharacters(context, track, known, index);
+  }
+}
+
+/// Only the line being read, like a subtitle.
+class BookTextCaption extends StatefulWidget {
+  const BookTextCaption({
+    super.key,
+    required this.track,
+    required this.guide,
+    required this.file,
+    required this.fontSize,
+  });
+  final MusicTrack track;
+  final BookGuide guide;
+  final String file;
+  final double fontSize;
+
+  @override
+  State<BookTextCaption> createState() => _BookTextCaptionState();
+}
+
+class _BookTextCaptionState extends State<BookTextCaption> {
+  late final _player = context.read<PlayerProvider>();
+  late final _names = _Names(widget.track, widget.guide);
+  BookText? _text;
+  bool _failed = false;
+  int _index = -1;
+
+  int get _position => _positionOf(context, _player, widget.track);
+
+  @override
+  void initState() {
+    super.initState();
+    _player.positionListenable.addListener(_move);
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _player.positionListenable.removeListener(_move);
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    BookText? text;
+    try {
+      text = await context
+          .read<BookGuideProvider>()
+          .text(widget.track, widget.file);
+    } catch (error) {
+      debugPrint('Book text unavailable: ${error.runtimeType}');
+    }
+    if (!mounted) return;
+    setState(() {
+      _text = text;
+      _failed = text == null;
+      _index = text?.indexAt(_position) ?? -1;
+    });
+  }
+
+  void _move() {
+    final next = _text?.indexAt(_position) ?? -1;
+    if (next != _index) setState(() => _index = next);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    if (_failed) {
+      return TextButton(
+        onPressed: () {
+          setState(() => _failed = false);
+          _load();
+        },
+        child: Text('${l10n.guideTextFailed} ${l10n.guideTextRetry}'),
+      );
+    }
+    final text = _text;
+    if (text == null || _index < 0) return const SizedBox.shrink();
+    _names.update(_position);
+    final line = text.lines[_index];
+    return _LineText(
+      line: line,
+      names: _names.any,
+      onName: (name) => _names.open(context, name, _position),
+      position: line.wordsMs.isEmpty ? null : () => _position,
+      style: TextStyle(
+        color: Theme.of(context).colorScheme.onSurface,
+        fontSize: widget.fontSize,
+        height: 1.4,
+        fontWeight: FontWeight.w600,
+        shadows: const [Shadow(blurRadius: 6)],
       ),
     );
   }
@@ -346,6 +452,7 @@ class _LineTextState extends State<_LineText> {
                   ? colors.onSurface.withValues(alpha: .5)
                   : null,
           backgroundColor: lit ? colors.primary : null,
+          shadows: lit ? const [] : null,
           decoration: link == null ? null : TextDecoration.underline,
           decorationStyle: TextDecorationStyle.dotted,
           decorationColor: lit ? colors.onPrimary : colors.primary,

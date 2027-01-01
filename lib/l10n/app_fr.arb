@@ -1041,5 +1041,7 @@
   "guideText": "Texte",
   "guideTextFollow": "Suivre la voix",
   "guideTextFailed": "Le texte n’a pas pu être chargé.",
-  "guideTextRetry": "Réessayer"
+  "guideTextRetry": "Réessayer",
+  "slideshow": "Diapo",
+  "slideshowPicture": "Illustration"
 }

@@ -1,5 +1,9 @@
 # Historique
 
+## 2027-01-01 — Livres audio : mode diapo
+
+- Nouveau mode « Diapo » en plein écran : illustration de la scène, personnages présents et texte qui suit la voix, chacun au choix, avec les commandes toujours visibles. L’écran reste allumé pendant la lecture ; Échap ou la croix pour sortir.
+
 ## 2027-01-01 — Livres audio sur PC : démarrage corrigé
 
 - Un long livre repris loin dans l’écoute ne relit plus tout depuis le début : premier son en 5 à 6 s au lieu de plus de 40 s (Dune, 18 h, à 10 h 29). Le relais taisait la version du fichier (`etag`) quand il répondait de mémoire, et le lecteur Windows renonçait alors à sauter à la position.
