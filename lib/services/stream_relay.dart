@@ -53,11 +53,15 @@ class _Index {
 
 /// What has been received of a file: its start, and its end when it was read.
 class _Held {
-  _Held(this.total, this.type, int capacity)
+  _Held(this.total, this.headers, int capacity)
       : bytes = Uint8List(min(total, capacity));
 
   final int total;
-  final String? type;
+
+  /// Its type and version. Without the version, the Windows player doubts that
+  /// it still reads the same file, and takes a book again from the start to
+  /// reach a bookmark: hundreds of megabytes before the first sound.
+  final Map<String, String> headers;
   Uint8List bytes;
   int filled = 0;
 
@@ -293,7 +297,7 @@ class PatientFetcher {
       await StreamIterator(answer.body).cancel();
       return;
     }
-    final held = _Held(total, answer.headers['content-type'], _longestStart);
+    final held = _Held(total, _lasting(answer), _longestStart);
     final filling = _fill(uri, held, StreamIterator(answer.body), 0,
         stopped: preparation.stopped.future);
     preparation.held.complete(held);
@@ -307,24 +311,13 @@ class PatientFetcher {
     if (held.tail != null || from == total || total - from > _longestIndex) {
       return;
     }
-    final end = await _askOnce(uri, 'bytes=$from-${total - 1}', preparation);
-    if (end == null) return;
-    final chunks = StreamIterator(end.body);
-    unawaited(preparation.stopped.future.then((_) => chunks.cancel()));
-    final tail = BytesBuilder(copy: false);
-    try {
-      while (end.firstByte == from && await chunks.moveNext()) {
-        tail.add(chunks.current);
-      }
-    } on IOException {
-      // Incomplete, so left out below.
-    } finally {
-      await chunks.cancel();
-    }
-    if (tail.length != total - from) return;
-    held.tail = tail.takeBytes();
+    if (held.index != null) return;
+    // The player may come for it meanwhile, and reads it as it arrives.
+    final end = held.index = _Index(from, total - from);
+    await _fillIndex(held, end, (range) => _askOnce(uri, range, preparation),
+        stopped: preparation.stopped.future);
     // The start kept meanwhile is a copy.
-    _starts[uri]?.tail = held.tail;
+    if (held.tail != null) _starts[uri]?.tail = held.tail;
   }
 
   /// One attempt, given up as soon as the player needs the server.
@@ -465,16 +458,22 @@ class PatientFetcher {
       return;
     }
     final index = held.index = _Index(start, length);
-    unawaited(_fillIndex(uri, held, index));
+    unawaited(
+        _fillIndex(held, index, (range) => _ask(uri, range, () => false)));
   }
 
-  Future<void> _fillIndex(Uri uri, _Held held, _Index index) async {
+  Future<void> _fillIndex(
+    _Held held,
+    _Index index,
+    Future<RelayAnswer?> Function(String range) ask, {
+    Future<void>? stopped,
+  }) async {
     StreamIterator<List<int>>? chunks;
     try {
-      final answer = await _ask(
-          uri, 'bytes=${index.start}-${held.total - 1}', () => false);
+      final answer = await ask('bytes=${index.start}-${held.total - 1}');
       if (answer == null) return;
-      chunks = StreamIterator(answer.body);
+      final body = chunks = StreamIterator(answer.body);
+      unawaited(stopped?.then((_) => body.cancel()));
       if (answer.firstByte != index.start || _totalOf(answer) != held.total) {
         return;
       }
@@ -500,6 +499,11 @@ class PatientFetcher {
     }
   }
 
+  static Map<String, String> _lasting(RelayAnswer answer) => {
+        for (final name in const ['content-type', 'last-modified', 'etag'])
+          if (answer.headers[name] case final value?) name: value,
+      };
+
   static int _totalOf(RelayAnswer answer) => answer.status == HttpStatus.ok
       ? answer.length
       : int.tryParse(answer.headers['content-range']?.split('/').last ?? '') ??
@@ -512,7 +516,7 @@ class PatientFetcher {
     // Replaced on the server: what was received belongs to another file.
     _files.remove(uri);
     if (answer.firstByte != 0 || total <= 0) return null;
-    final held = _Held(total, answer.headers['content-type'], 0);
+    final held = _Held(total, _lasting(answer), 0);
     _keepFile(uri, held);
     return held;
   }
@@ -534,7 +538,7 @@ class PatientFetcher {
     final head = Uint8List.sublistView(held.bytes, 0, held.filled);
     final length = min(startLength(head), held.filled);
     _starts.remove(uri);
-    _starts[uri] = _Held(held.total, held.type, length)
+    _starts[uri] = _Held(held.total, held.headers, length)
       ..add(0, Uint8List.sublistView(head, 0, length))
       ..tail = held.tail;
     var weight = _starts.values.fold(0, (sum, start) => sum + start.weight);
@@ -568,7 +572,7 @@ class PatientFetcher {
       status: range == null ? HttpStatus.ok : HttpStatus.partialContent,
       length: last - first + 1,
       headers: {
-        if (held.type != null) 'content-type': held.type!,
+        ...held.headers,
         'accept-ranges': 'bytes',
         if (range != null) 'content-range': 'bytes $first-$last/$total',
       },

@@ -264,7 +264,10 @@ void main() {
         return RelayAnswer(
           status: 206,
           length: to - from + 1,
-          headers: {'content-range': 'bytes $from-$to/$total'},
+          headers: {
+            'content-range': 'bytes $from-$to/$total',
+            'etag': '"v1"',
+          },
           body: () async* {
             for (var at = from; at <= to; at += 65536) {
               if (stop != null && at >= stop) throw const HttpException('cut');
@@ -293,6 +296,20 @@ void main() {
       expect(reads[2], book.sublist(total - 1000));
       await read(await relay.open(uri, range: 'bytes=$indexAt-'));
       expect(asked, [('book.m4b', 'bytes=${indexAt - 65536}-${total - 1}')]);
+    });
+
+    test('is shared with a player that comes while it is being prepared',
+        () async {
+      final relay = server()..prepare([uri]);
+      await Future<void>.delayed(Duration.zero);
+      final start = await relay.open(uri, range: 'bytes=0-');
+      // Without it the Windows player reads a book from the start again.
+      expect(start!.headers['etag'], '"v1"');
+      final end = await relay.open(uri, range: 'bytes=$indexAt-');
+      expect(end!.headers['etag'], '"v1"');
+      expect(await read(end), book.sublist(indexAt));
+      expect(asked.where((one) => one.$2!.endsWith('-${total - 1}')),
+          hasLength(1));
     });
 
     test('is completed when its transfer is cut short', () async {

@@ -1,5 +1,10 @@
 # Historique
 
+## 2027-01-01 — Livres audio sur PC : démarrage corrigé
+
+- Un long livre repris loin dans l’écoute ne relit plus tout depuis le début : premier son en 5 à 6 s au lieu de plus de 40 s (Dune, 18 h, à 10 h 29). Le relais taisait la version du fichier (`etag`) quand il répondait de mémoire, et le lecteur Windows renonçait alors à sauter à la position.
+- L’index n’est plus téléchargé deux fois quand la lecture est lancée pendant la préparation.
+
 ## 2027-01-01 — Livres audio : texte mot à mot
 
 - Onglet « Texte » : chaque mot s’allume quand la voix le dit.
