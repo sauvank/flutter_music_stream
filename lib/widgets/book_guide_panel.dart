@@ -6,6 +6,7 @@ import '../models/book_guide.dart';
 import '../models/music_track.dart';
 import '../providers/book_guide_provider.dart';
 import '../providers/player_provider.dart';
+import 'book_characters.dart';
 import 'book_scene.dart';
 import 'heard_so_far.dart';
 
@@ -49,13 +50,18 @@ class _BookGuidePanelState extends State<BookGuidePanel> {
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
           child: SegmentedButton<_Tab>(
             showSelectedIcon: false,
+            style: SegmentedButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+            ),
             segments: [
-              ButtonSegment(value: _Tab.story, label: Text(l10n.guideStory)),
               ButtonSegment(
-                  value: _Tab.characters, label: Text(l10n.guideCharacters)),
+                  value: _Tab.story, label: _TabLabel(l10n.guideStory)),
+              ButtonSegment(
+                  value: _Tab.characters,
+                  label: _TabLabel(l10n.guideCharacters)),
               if (guide.scenes.isNotEmpty)
                 ButtonSegment(
-                    value: _Tab.scenes, label: Text(l10n.guideScenes)),
+                    value: _Tab.scenes, label: _TabLabel(l10n.guideScenes)),
             ],
             selected: {tab},
             onSelectionChanged: (value) => setState(() => _tab = value.single),
@@ -79,7 +85,7 @@ class _BookGuidePanelState extends State<BookGuidePanel> {
               }
               return switch (tab) {
                 _Tab.story => _Story(view: view),
-                _Tab.characters => _Characters(view: view),
+                _Tab.characters => BookCharactersGrid(track: track, view: view),
                 _Tab.scenes => _Scenes(track: track, view: view),
               };
             },
@@ -128,6 +134,18 @@ class _Story extends StatelessWidget {
   }
 }
 
+/// Stays on one line in the narrow desktop panel.
+class _TabLabel extends StatelessWidget {
+  const _TabLabel(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(text, maxLines: 1, softWrap: false),
+      );
+}
+
 class _Scenes extends StatelessWidget {
   const _Scenes({required this.track, required this.view});
   final MusicTrack track;
@@ -146,7 +164,7 @@ class _Scenes extends StatelessWidget {
               onTap: () => showBookScenes(context, track, view.scenes, index),
               child: BookSceneImage(
                 track: track,
-                scene: view.scenes[index],
+                image: view.scenes[index].image,
                 placeholder: ColoredBox(
                   color: Theme.of(context).colorScheme.surfaceContainerHighest,
                 ),
@@ -177,94 +195,6 @@ class _Section extends StatelessWidget {
           ],
           SelectableText(text, style: theme.bodyMedium?.copyWith(height: 1.5)),
         ],
-      ),
-    );
-  }
-}
-
-class _Characters extends StatelessWidget {
-  const _Characters({required this.view});
-  final BookGuideView view;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return ListView.builder(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-      itemCount: view.characters.length,
-      itemBuilder: (context, index) {
-        final (:character, :state) = view.characters[index];
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 18),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _Avatar(character: character, name: state.name),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(state.name,
-                        style: theme.textTheme.titleSmall
-                            ?.copyWith(fontWeight: FontWeight.w800)),
-                    if (state.role.isNotEmpty)
-                      Text(state.role,
-                          style: theme.textTheme.bodySmall
-                              ?.copyWith(color: theme.colorScheme.primary)),
-                    const SizedBox(height: 4),
-                    Text(state.text,
-                        style:
-                            theme.textTheme.bodyMedium?.copyWith(height: 1.4)),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-}
-
-class _Avatar extends StatelessWidget {
-  const _Avatar({required this.character, required this.name});
-  final GuideCharacter character;
-  final String name;
-
-  static const _size = 64.0;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final avatar = character.avatar;
-    final initial = name.isEmpty ? '?' : name.characters.first.toUpperCase();
-    final placeholder = Container(
-      width: _size,
-      height: _size,
-      alignment: Alignment.center,
-      color: colors.secondaryContainer,
-      child: Text(
-        initial,
-        style: TextStyle(
-          fontSize: 24,
-          fontWeight: FontWeight.w800,
-          color: colors.onSecondaryContainer,
-        ),
-      ),
-    );
-    return ExcludeSemantics(
-      child: ClipOval(
-        child: avatar == null
-            ? placeholder
-            : Image.memory(
-                avatar,
-                width: _size,
-                height: _size,
-                fit: BoxFit.cover,
-                gaplessPlayback: true,
-                errorBuilder: (_, __, ___) => placeholder,
-              ),
       ),
     );
   }

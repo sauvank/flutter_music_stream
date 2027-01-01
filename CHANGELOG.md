@@ -1,5 +1,11 @@
 # Historique
 
+## 2027-01-01 — Bouton de synchro toujours visible (PC)
+
+- Barre du haut (PC) : le bouton de synchro reste affiché quand elle n’est pas activée et ouvre alors sa configuration.
+- Guide de livre audio : les personnages sont une grille de photos ; en toucher une ouvre sa fiche en plein écran (grande photo, résumé en dessous), et on glisse d’une fiche à l’autre.
+- Guide de livre audio : les onglets restent sur une ligne dans le panneau étroit.
+
 ## 2027-01-01 — Images des scènes des livres audio
 
 - Livre audio : si le guide en contient, l’image de la scène en cours remplace la pochette (écran Lecture, panneau PC). La toucher l’ouvre en plein écran, avec les scènes déjà passées ; un onglet « Scènes » les liste dans le guide. Aucune scène à venir n’est visible.

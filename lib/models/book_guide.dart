@@ -130,13 +130,19 @@ class GuideScene {
 }
 
 class GuideCharacter {
-  const GuideCharacter({required this.id, required this.states, this.avatar});
+  const GuideCharacter({
+    required this.id,
+    required this.states,
+    this.avatar,
+    this.image,
+  });
 
   factory GuideCharacter.fromJson(Map<String, Object?> json) {
     final avatar = json['avatar'] as String?;
     return GuideCharacter(
       id: json['id']! as String,
       avatar: avatar == null ? null : base64Decode(avatar),
+      image: json['image'] as String?,
       states: [
         for (final item in json['states']! as List<Object?>)
           GuideCharacterState.fromJson((item! as Map).cast<String, Object?>()),
@@ -146,6 +152,9 @@ class GuideCharacter {
 
   final String id;
   final Uint8List? avatar;
+
+  /// Large portrait: a file name, as in [GuideScene.image].
+  final String? image;
 
   /// What is known of the character as the book goes on. Each replaces the
   /// one before, name included: some only reveal theirs late.

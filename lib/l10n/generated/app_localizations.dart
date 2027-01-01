@@ -3266,6 +3266,18 @@ abstract class AppLocalizations {
   /// **'Scènes'**
   String get guideScenes;
 
+  /// No description provided for @guideCharacterPrevious.
+  ///
+  /// In fr, this message translates to:
+  /// **'Personnage précédent'**
+  String get guideCharacterPrevious;
+
+  /// No description provided for @guideCharacterNext.
+  ///
+  /// In fr, this message translates to:
+  /// **'Personnage suivant'**
+  String get guideCharacterNext;
+
   /// No description provided for @guideSceneEarlier.
   ///
   /// In fr, this message translates to:

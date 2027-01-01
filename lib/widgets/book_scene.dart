@@ -37,13 +37,13 @@ class BookSceneCover extends StatelessWidget {
                 imageFilter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
                 child: BookSceneImage(
                   track: track,
-                  scene: scene,
+                  image: scene.image,
                   placeholder: child,
                 ),
               ),
               BookSceneImage(
                 track: track,
-                scene: scene,
+                image: scene.image,
                 fit: BoxFit.contain,
                 placeholder: child,
               ),
@@ -60,12 +60,12 @@ class BookSceneImage extends StatefulWidget {
   const BookSceneImage({
     super.key,
     required this.track,
-    required this.scene,
+    required this.image,
     required this.placeholder,
     this.fit = BoxFit.cover,
   });
   final MusicTrack track;
-  final GuideScene scene;
+  final String image;
   final Widget placeholder;
   final BoxFit fit;
 
@@ -85,14 +85,13 @@ class _BookSceneImageState extends State<BookSceneImage> {
   @override
   void didUpdateWidget(BookSceneImage old) {
     super.didUpdateWidget(old);
-    if (old.scene.image != widget.scene.image ||
-        old.track.id != widget.track.id) {
+    if (old.image != widget.image || old.track.id != widget.track.id) {
       _load();
     }
   }
 
   Future<void> _load() async {
-    final (track, image) = (widget.track, widget.scene.image);
+    final (track, image) = (widget.track, widget.image);
     Uint8List? bytes;
     try {
       bytes = await context.read<BookGuideProvider>().scene(track, image);
@@ -101,9 +100,7 @@ class _BookSceneImageState extends State<BookSceneImage> {
     }
     // Another scene may have come up meanwhile. Until then the previous one
     // stays: no flash of the cover between two pictures.
-    if (!mounted ||
-        image != widget.scene.image ||
-        track.id != widget.track.id) {
+    if (!mounted || image != widget.image || track.id != widget.track.id) {
       return;
     }
     setState(() => _bytes = bytes);
@@ -203,7 +200,7 @@ class _ScenesViewerState extends State<_ScenesViewer> {
               onPageChanged: (index) => setState(() => _index = index),
               itemBuilder: (context, index) => BookSceneImage(
                 track: widget.track,
-                scene: widget.scenes[index],
+                image: widget.scenes[index].image,
                 fit: BoxFit.contain,
                 placeholder: const SizedBox.shrink(),
               ),

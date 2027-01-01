@@ -2013,6 +2013,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get guideScenes => 'Scenes';
 
   @override
+  String get guideCharacterPrevious => 'Previous character';
+
+  @override
+  String get guideCharacterNext => 'Next character';
+
+  @override
   String get guideSceneEarlier => 'Previous scene';
 
   @override

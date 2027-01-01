@@ -550,6 +550,8 @@
   "guideStory": "Recap",
   "guideCharacters": "Characters",
   "guideScenes": "Scenes",
+  "guideCharacterPrevious": "Previous character",
+  "guideCharacterNext": "Next character",
   "guideSceneEarlier": "Previous scene",
   "guideSceneLater": "Next scene",
   "guideLastChapter": "In the previous chapter",

@@ -1000,6 +1000,8 @@
   "guideStory": "Résumé",
   "guideCharacters": "Personnages",
   "guideScenes": "Scènes",
+  "guideCharacterPrevious": "Personnage précédent",
+  "guideCharacterNext": "Personnage suivant",
   "guideSceneEarlier": "Scène précédente",
   "guideSceneLater": "Scène suivante",
   "guideLastChapter": "Au chapitre précédent",
