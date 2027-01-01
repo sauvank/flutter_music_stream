@@ -58,7 +58,8 @@
 - [ ] Livre audio M4B de 1 Go en streaming : plus de 3 min avant de démarrer (index de 11 Mo en fin de fichier, à environ 50 Ko/s). Garder cet index en mémoire, puis vérifier que la lecture reprend au signet.
 - [x] Livre audio : résumé et personnages jusqu’à la position d’écoute.
 - [x] Guide de Dune, livres premier et second : 29 portraits et 148 scènes (ComfyUI), en ligne.
-- [ ] Guide de Dune : essai dans l’app installée (PC et téléphone).
+- [ ] Guide de Dune : remplacer les scènes ComfyUI restantes par celles de Codex (quota ChatGPT : environ 90 images par 5 h).
+- [ ] Guide de Dune : essai sur téléphone (PC : affichage vérifié en 0.1.125).
 - [ ] Guides : les produire pour d’autres livres, par API ou autre. Lire le livre en entier avant, et seulement lui : les tomes suivants révèlent la suite.
 - [ ] Première synchro d’un appareil : son signet local plus récent remplace celui du compte sans demander.
 - [ ] Faire correspondre les pistes en streaming (`remote:`) à la même musique du téléphone pour la synchro.

@@ -185,10 +185,14 @@ class _Chapters extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = DesktopColors.of(context);
+    // A book not opened yet stands at 0:00: its bookmark tells better.
+    final bookmark = context.select<LibraryProvider, int>(
+        (library) => (library.trackById(track.id) ?? track).lastPositionMs);
     return ValueListenableBuilder<Duration>(
       valueListenable: player.positionListenable,
       builder: (context, position, _) {
-        final active = player.chapterIndexAt(position);
+        final active = track.chapterIndexAt(
+            position > Duration.zero ? position.inMilliseconds : bookmark);
         return Column(children: [
           for (final (i, chapter) in track.chapters.indexed)
             InkWell(

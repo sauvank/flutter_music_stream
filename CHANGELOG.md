@@ -3,6 +3,7 @@
 ## 2027-01-01 — Chapitre en cours mieux visible
 
 - Livre audio : dans la liste des chapitres, celui en cours a un fond coloré, une icône et un titre en gras (PC et téléphone). Sur téléphone, la liste s’ouvre directement dessus.
+- PC : avant la reprise d’un livre, le chapitre surligné est celui du marque-page, et non le premier.
 
 ## 2027-01-01 — Bouton de synchro toujours visible (PC)
 
