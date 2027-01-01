@@ -2171,7 +2171,7 @@ abstract class AppLocalizations {
   /// No description provided for @syncAuthInvalidCredentials.
   ///
   /// In fr, this message translates to:
-  /// **'E-mail ou mot de passe incorrect.'**
+  /// **'Adresse e-mail ou mot de passe du compte incorrect. La phrase secrète ne sert pas ici. Compte créé avec Google : connectez-vous avec le téléphone.'**
   String get syncAuthInvalidCredentials;
 
   /// No description provided for @syncAuthInvalidEmail.

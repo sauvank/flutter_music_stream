@@ -350,7 +350,7 @@
   "syncActive": "On",
   "syncAuthEmailInUse": "An account already uses this email.",
   "syncAuthFailed": "Sign-in failed.",
-  "syncAuthInvalidCredentials": "Wrong email or password.",
+  "syncAuthInvalidCredentials": "Wrong email or account password. The passphrase is not used here. Account created with Google: sign in with your phone.",
   "syncAuthInvalidEmail": "Invalid email address.",
   "syncAuthNetwork": "No network connection.",
   "syncAuthTooManyRequests": "Too many attempts. Try again later.",

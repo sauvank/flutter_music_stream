@@ -1364,7 +1364,8 @@ class AppLocalizationsFr extends AppLocalizations {
   String get syncAuthFailed => 'Connexion impossible.';
 
   @override
-  String get syncAuthInvalidCredentials => 'E-mail ou mot de passe incorrect.';
+  String get syncAuthInvalidCredentials =>
+      'Adresse e-mail ou mot de passe du compte incorrect. La phrase secrète ne sert pas ici. Compte créé avec Google : connectez-vous avec le téléphone.';
 
   @override
   String get syncAuthInvalidEmail => 'Adresse e-mail invalide.';

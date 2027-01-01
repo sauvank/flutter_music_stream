@@ -159,7 +159,10 @@ class FirebaseSyncAccount implements SyncAccount {
         'invalid-credential' ||
         'wrong-password' ||
         'user-not-found' ||
-        'user-disabled' =>
+        'user-disabled' ||
+        // The Windows SDK predates INVALID_LOGIN_CREDENTIALS, the server's
+        // answer to a wrong address or password, and reports it as this.
+        'unknown-error' =>
           SyncAuthError.invalidCredentials,
         'invalid-email' => SyncAuthError.invalidEmail,
         'email-already-in-use' ||

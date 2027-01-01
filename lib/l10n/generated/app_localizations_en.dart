@@ -1330,7 +1330,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get syncAuthFailed => 'Sign-in failed.';
 
   @override
-  String get syncAuthInvalidCredentials => 'Wrong email or password.';
+  String get syncAuthInvalidCredentials =>
+      'Wrong email or account password. The passphrase is not used here. Account created with Google: sign in with your phone.';
 
   @override
   String get syncAuthInvalidEmail => 'Invalid email address.';

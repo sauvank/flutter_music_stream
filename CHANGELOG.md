@@ -1,5 +1,9 @@
 # Historique
 
+## Prochaine version
+
+- Synchro (PC) : un e-mail ou un mot de passe refusé l’est clairement, au lieu de « Connexion impossible ».
+
 ## 2027-01-01 — Phrase secrète oubliée
 
 - Synchro : « Changer la phrase secrète » sur un appareil encore synchronisé, sans l’ancienne et sans perte ; les autres appareils demandent alors la nouvelle au lieu d’échouer en silence.

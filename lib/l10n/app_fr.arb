@@ -735,7 +735,7 @@
   "syncActive": "Active",
   "syncAuthEmailInUse": "Un compte existe déjà avec cette adresse.",
   "syncAuthFailed": "Connexion impossible.",
-  "syncAuthInvalidCredentials": "E-mail ou mot de passe incorrect.",
+  "syncAuthInvalidCredentials": "Adresse e-mail ou mot de passe du compte incorrect. La phrase secrète ne sert pas ici. Compte créé avec Google : connectez-vous avec le téléphone.",
   "syncAuthInvalidEmail": "Adresse e-mail invalide.",
   "syncAuthNetwork": "Pas de connexion réseau.",
   "syncAuthTooManyRequests": "Trop de tentatives. Réessayez plus tard.",
