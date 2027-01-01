@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:music_reader_app/l10n/l10n.dart';
 import 'package:music_reader_app/models/music_track.dart';
 import 'package:music_reader_app/providers/library_provider.dart';
 import 'package:music_reader_app/providers/sync_provider.dart';
@@ -14,6 +16,8 @@ import 'package:music_reader_app/services/sync/sync_journal.dart';
 import 'package:music_reader_app/services/sync/sync_payload.dart';
 import 'package:music_reader_app/services/sync/sync_remote.dart';
 import 'package:music_reader_app/services/sync/sync_service.dart';
+import 'package:music_reader_app/widgets/sync_sheet.dart';
+import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -120,11 +124,13 @@ void main() {
     await restored.sync.adoptRemotePosition('shared', proposal!);
     expect(restored.library.allTracks.single.lastPositionMs,
         const Duration(hours: 1).inMilliseconds);
-    expect(await restored.sync.positionProposal(restored.library.allTracks.single),
+    expect(
+        await restored.sync.positionProposal(restored.library.allTracks.single),
         isNull);
   });
 
-  test('a bookmark stamped as received by older versions can still be recovered',
+  test(
+      'a bookmark stamped as received by older versions can still be recovered',
       () async {
     final server = _MemoryRemote();
     final original = await _Device.create(server);
@@ -135,12 +141,13 @@ void main() {
     // Older applySync copied the remote timestamp while keeping local 0:00.
     await restored.library.adoptSyncedPosition(
         'shared', 0, original.library.positionTime('shared')!);
-    final proposal = await restored.sync.positionProposal(
-        restored.library.allTracks.single);
+    final proposal =
+        await restored.sync.positionProposal(restored.library.allTracks.single);
     expect(proposal?.remoteMs, const Duration(hours: 1).inMilliseconds);
   });
 
-  test('files imported after account restore trigger automatic favorite restore',
+  test(
+      'files imported after account restore trigger automatic favorite restore',
       () async {
     final server = _MemoryRemote();
     final original = await _Device.create(server);
@@ -248,6 +255,42 @@ void main() {
     await device.sync.signOut();
     expect(device.sync.user, isNull);
     expect(device.sync.settings, isNull);
+  });
+
+  testWidgets('the sync shortcut appears once set up and reports the outcome',
+      (tester) async {
+    final server = _MemoryRemote();
+    final device = (await tester.runAsync(() => _Device.create(server)))!;
+    await tester.pumpWidget(ChangeNotifierProvider<SyncProvider>.value(
+      value: device.sync,
+      child: const MaterialApp(
+        locale: Locale('en'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(body: SyncNowButton()),
+      ),
+    ));
+    expect(find.byType(IconButton), findsNothing);
+
+    Future<void> tapSync() async {
+      await tester.runAsync(() async {
+        await tester.tap(find.byType(IconButton));
+        while (device.sync.busy) {
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+        }
+      });
+      await tester.pumpAndSettle();
+    }
+
+    await tester.runAsync(() => device.sync.enable('correct horse battery'));
+    await tester.pump();
+    await tapSync();
+    expect(find.text('Sync complete.'), findsOneWidget);
+
+    await tester.runAsync(() => device.library.toggleFavorite('shared'));
+    server.failUploads = true;
+    await tapSync();
+    expect(find.textContaining('Sync failed.'), findsOneWidget);
   });
 
   test('legacy WebDAV settings are dropped', () async {
@@ -404,7 +447,8 @@ class _MemoryLibraryService extends LibraryService {
     required String sourcePath,
     required String originalName,
     String? sourceUri,
-  }) async => downloaded!;
+  }) async =>
+      downloaded!;
 
   List<MusicTrack> saved = [
     MusicTrack(

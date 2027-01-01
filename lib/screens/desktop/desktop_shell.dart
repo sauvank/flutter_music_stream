@@ -8,6 +8,7 @@ import '../../providers/download_queue_provider.dart';
 import '../../providers/library_provider.dart';
 import '../../providers/player_provider.dart';
 import '../../widgets/artwork_scheme.dart';
+import '../../widgets/sync_sheet.dart';
 import '../downloads_sheet.dart';
 import 'desktop_ambience.dart';
 import 'desktop_navigation.dart';
@@ -241,6 +242,7 @@ class _TopBar extends StatelessWidget {
           ),
           Expanded(
             child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+              SyncNowButton(color: colors.text),
               IconButton(
                 tooltip: l10n.downloads,
                 color: colors.text,

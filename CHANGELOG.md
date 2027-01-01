@@ -1,5 +1,9 @@
 # Historique
 
+## 2027-01-01 — Synchroniser sans passer par les réglages
+
+- « Synchroniser maintenant » est accessible depuis la barre du haut (PC) et le menu ⋮ de la bibliothèque (téléphone), dès que la synchro est activée. Un message donne le résultat.
+
 ## 2026-12-28 — Morceau en cours transmis à Windows
 
 - PC (Windows) : titre, artiste, album et pochette sont donnés au système (panneau de volume, fonds Wallpaper Engine…) ; la fiche existait déjà mais restait vide. `just_audio_windows` 0.2.3 est copié dans `third_party/` avec cet ajout. Code C++ vérifié au compilateur, pas encore essayé dans l’application installée.

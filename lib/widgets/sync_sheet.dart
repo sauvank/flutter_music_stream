@@ -20,6 +20,58 @@ Future<void> showSyncSheet(BuildContext context) => showModalBottomSheet<void>(
       builder: (_) => const _SyncSheet(),
     );
 
+/// Syncs right away from outside the sheet; the outcome shows in a snack bar.
+Future<void> syncNowWithFeedback(BuildContext context) async {
+  final sync = context.read<SyncProvider>();
+  final l10n = context.l10n;
+  final messenger = ScaffoldMessenger.of(context);
+  String message;
+  try {
+    await sync.syncNow();
+    message = l10n.syncDone;
+  } catch (error) {
+    debugPrint('Sync failed: ${_describe(error)}');
+    message = _syncErrorMessage(l10n, error);
+  }
+  messenger
+    ..removeCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(message)));
+}
+
+/// Shortcut to [syncNowWithFeedback], absent while sync is not set up.
+class SyncNowButton extends StatelessWidget {
+  const SyncNowButton({super.key, this.color});
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final sync = context.watch<SyncProvider?>();
+    if (sync == null || !sync.enabled) return const SizedBox.shrink();
+    return IconButton(
+      tooltip: '${context.l10n.syncNow}\n${syncStatusText(context, sync)}',
+      color: color,
+      onPressed: sync.busy ? null : () => syncNowWithFeedback(context),
+      icon: sync.busy
+          ? const SizedBox.square(
+              dimension: 18,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          : const Icon(Icons.sync_rounded),
+    );
+  }
+}
+
+String _syncErrorMessage(AppLocalizations l10n, Object error) =>
+    switch (error) {
+      SyncPassphraseException() => l10n.syncWrongPassphrase,
+      SyncConflictException() => l10n.syncConflict,
+      _ => '${l10n.syncFailed} (${_describe(error)})',
+    };
+
+/// A short cause without data or credentials: backend code or type.
+String _describe(Object error) =>
+    error is FirebaseException ? error.code : error.runtimeType.toString();
+
 /// Localized date and time of the last sync, or a "never" label.
 String syncStatusText(BuildContext context, SyncProvider sync) {
   final last = sync.settings?.lastSyncAt?.toLocal();
@@ -492,14 +544,9 @@ class _SyncSheetState extends State<_SyncSheet> {
       if (mounted && error.error != SyncAuthError.cancelled) {
         setState(() => _error = _authMessage(l10n, error));
       }
-    } on SyncPassphraseException {
-      if (mounted) setState(() => _error = l10n.syncWrongPassphrase);
-    } on SyncConflictException {
-      if (mounted) setState(() => _error = l10n.syncConflict);
     } catch (error) {
-      final detail = _describe(error);
-      debugPrint('Sync failed: $detail');
-      if (mounted) setState(() => _error = '${l10n.syncFailed} ($detail)');
+      debugPrint('Sync failed: ${_describe(error)}');
+      if (mounted) setState(() => _error = _syncErrorMessage(l10n, error));
     }
   }
 
@@ -513,8 +560,4 @@ class _SyncSheetState extends State<_SyncSheet> {
         SyncAuthError.network => l10n.syncAuthNetwork,
         SyncAuthError.cancelled || SyncAuthError.unknown => l10n.syncAuthFailed,
       };
-
-  /// A short cause without data or credentials: backend code or type.
-  static String _describe(Object error) =>
-      error is FirebaseException ? error.code : error.runtimeType.toString();
 }

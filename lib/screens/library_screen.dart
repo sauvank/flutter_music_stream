@@ -9,11 +9,13 @@ import '../models/music_playlist.dart';
 import '../models/music_track.dart';
 import '../providers/library_provider.dart';
 import '../providers/player_provider.dart';
+import '../providers/sync_provider.dart';
 import '../widgets/audiobook_position_gate.dart';
 import '../widgets/track_artwork.dart';
 import 'desktop/desktop_navigation.dart';
 import 'home_screen.dart';
 import '../widgets/import_music_sheet.dart';
+import '../widgets/sync_sheet.dart';
 import '../l10n/l10n.dart';
 
 // Chip order: the most used views first, so the row's first screen shows
@@ -629,92 +631,108 @@ class _LibraryHeader extends StatelessWidget {
   final VoidCallback? onDeleteAll;
 
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(20, 22, 12, 10),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Container(
-                  width: 46,
-                  height: 46,
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [Color(0xFF7C4DFF), Color(0xFFFF4D8D)],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    ),
-                    borderRadius: BorderRadius.circular(16),
-                    boxShadow: const [
-                      BoxShadow(
-                        color: Color(0x557C4DFF),
-                        blurRadius: 18,
-                        offset: Offset(0, 8),
-                      ),
-                    ],
+  Widget build(BuildContext context) {
+    final sync = context.watch<SyncProvider?>();
+    final canSync = sync != null && sync.enabled;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 22, 12, 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 46,
+                height: 46,
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFF7C4DFF), Color(0xFFFF4D8D)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
                   ),
-                  child:
-                      const Icon(Icons.graphic_eq_rounded, color: Colors.white),
+                  borderRadius: BorderRadius.circular(16),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Color(0x557C4DFF),
+                      blurRadius: 18,
+                      offset: Offset(0, 8),
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // One line each: on a 360 dp phone with three header
-                      // buttons both labels wrapped mid-word.
-                      Text(
-                        context.l10n.yourLibrary,
+                child:
+                    const Icon(Icons.graphic_eq_rounded, color: Colors.white),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // One line each: on a 360 dp phone with three header
+                    // buttons both labels wrapped mid-word.
+                    Text(
+                      context.l10n.yourLibrary,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                            letterSpacing: 1.8,
+                            fontWeight: FontWeight.w800,
+                            color: Theme.of(context).colorScheme.primary,
+                          ),
+                    ),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Text(
+                        count == 0 ? 'MusicStream' : _greeting(context.l10n),
                         maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                              letterSpacing: 1.8,
-                              fontWeight: FontWeight.w800,
-                              color: Theme.of(context).colorScheme.primary,
-                            ),
+                        style: Theme.of(context)
+                            .textTheme
+                            .titleLarge
+                            ?.copyWith(fontWeight: FontWeight.w800),
                       ),
-                      FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: AlignmentDirectional.centerStart,
-                        child: Text(
-                          count == 0 ? 'MusicStream' : _greeting(context.l10n),
-                          maxLines: 1,
-                          style: Theme.of(context)
-                              .textTheme
-                              .titleLarge
-                              ?.copyWith(fontWeight: FontWeight.w800),
+                    ),
+                  ],
+                ),
+              ),
+              IconButton.filledTonal(
+                tooltip: favoritesOnly
+                    ? context.l10n.showAll
+                    : context.l10n.favorites,
+                onPressed: onFavorites,
+                icon: Icon(favoritesOnly
+                    ? Icons.favorite_rounded
+                    : Icons.favorite_border_rounded),
+              ),
+              IconButton.filled(
+                tooltip: context.l10n.importTracks,
+                onPressed: importing ? null : onImport,
+                icon: importing
+                    ? const SizedBox.square(
+                        dimension: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.add_rounded),
+              ),
+              // Deleting lives behind a menu, away from everyday buttons.
+              if (count > 0 || canSync)
+                PopupMenuButton<VoidCallback>(
+                  tooltip: context.l10n.libraryMoreOptions,
+                  icon: const Icon(Icons.more_vert_rounded),
+                  onSelected: (action) => action(),
+                  itemBuilder: (menuContext) => [
+                    // The header's own context outlives the closing menu.
+                    if (canSync)
+                      PopupMenuItem(
+                        value: () => syncNowWithFeedback(context),
+                        enabled: !sync.busy,
+                        child: ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: const Icon(Icons.sync_rounded),
+                          title: Text(context.l10n.syncNow),
+                          subtitle: Text(syncStatusText(context, sync)),
                         ),
                       ),
-                    ],
-                  ),
-                ),
-                IconButton.filledTonal(
-                  tooltip: favoritesOnly
-                      ? context.l10n.showAll
-                      : context.l10n.favorites,
-                  onPressed: onFavorites,
-                  icon: Icon(favoritesOnly
-                      ? Icons.favorite_rounded
-                      : Icons.favorite_border_rounded),
-                ),
-                IconButton.filled(
-                  tooltip: context.l10n.importTracks,
-                  onPressed: importing ? null : onImport,
-                  icon: importing
-                      ? const SizedBox.square(
-                          dimension: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.add_rounded),
-                ),
-                // Deleting lives behind a menu, away from everyday buttons.
-                if (count > 0)
-                  PopupMenuButton<VoidCallback>(
-                    tooltip: context.l10n.libraryMoreOptions,
-                    icon: const Icon(Icons.more_vert_rounded),
-                    onSelected: (action) => action(),
-                    itemBuilder: (context) => [
+                    if (count > 0)
                       PopupMenuItem(
                         value: onDeleteAll,
                         enabled: onDeleteAll != null,
@@ -727,32 +745,32 @@ class _LibraryHeader extends StatelessWidget {
                           title: Text(context.l10n.deleteDownloadsMenu),
                         ),
                       ),
-                    ],
-                  ),
-              ],
-            ),
-            // No headline: the welcome card below has its own title, and
-            // this one pushed its "Add my music" button under the
-            // navigation bar on a 360 dp phone.
-            if (importProgress case final progress?
-                when progress.total > 0) ...[
-              const SizedBox(height: 14),
-              Text(
-                context.l10n.importProgress(progress.completed, progress.total),
-                style: Theme.of(context).textTheme.labelMedium,
-              ),
-              const SizedBox(height: 6),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(4),
-                child: LinearProgressIndicator(
-                  value: progress.completed / progress.total,
-                  minHeight: 4,
+                  ],
                 ),
-              ),
             ],
+          ),
+          // No headline: the welcome card below has its own title, and
+          // this one pushed its "Add my music" button under the
+          // navigation bar on a 360 dp phone.
+          if (importProgress case final progress? when progress.total > 0) ...[
+            const SizedBox(height: 14),
+            Text(
+              context.l10n.importProgress(progress.completed, progress.total),
+              style: Theme.of(context).textTheme.labelMedium,
+            ),
+            const SizedBox(height: 6),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: LinearProgressIndicator(
+                value: progress.completed / progress.total,
+                minHeight: 4,
+              ),
+            ),
           ],
-        ),
-      );
+        ],
+      ),
+    );
+  }
 
   String _greeting(AppLocalizations l10n) {
     final hour = DateTime.now().hour;
