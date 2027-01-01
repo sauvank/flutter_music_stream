@@ -193,10 +193,21 @@ class _Chapters extends StatelessWidget {
           for (final (i, chapter) in track.chapters.indexed)
             InkWell(
               onTap: () => player.seekToChapter(i),
-              borderRadius: BorderRadius.circular(4),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 9),
+              borderRadius: BorderRadius.circular(8),
+              child: Ink(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+                decoration: BoxDecoration(
+                  color:
+                      i == active ? colors.accent.withValues(alpha: .16) : null,
+                  borderRadius: BorderRadius.circular(8),
+                ),
                 child: Row(children: [
+                  if (i == active) ...[
+                    Icon(Icons.graphic_eq_rounded,
+                        size: 18, color: colors.accent),
+                    const SizedBox(width: 8),
+                  ],
                   Expanded(
                     child: Text(
                       chapterTitle(chapter) ??
@@ -205,6 +216,7 @@ class _Chapters extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: 14,
+                        fontWeight: i == active ? FontWeight.w800 : null,
                         color: i == active ? colors.accent : colors.text,
                       ),
                     ),

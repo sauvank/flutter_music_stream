@@ -1,5 +1,9 @@
 # Historique
 
+## 2027-01-01 — Chapitre en cours mieux visible
+
+- Livre audio : dans la liste des chapitres, celui en cours a un fond coloré, une icône et un titre en gras (PC et téléphone). Sur téléphone, la liste s’ouvre directement dessus.
+
 ## 2027-01-01 — Bouton de synchro toujours visible (PC)
 
 - Barre du haut (PC) : le bouton de synchro reste affiché quand elle n’est pas activée et ouvre alors sa configuration.

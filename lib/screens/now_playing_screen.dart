@@ -761,8 +761,28 @@ class SpeedButton extends StatelessWidget {
       );
 }
 
-class _ChaptersSheet extends StatelessWidget {
+class _ChaptersSheet extends StatefulWidget {
   const _ChaptersSheet();
+
+  @override
+  State<_ChaptersSheet> createState() => _ChaptersSheetState();
+}
+
+class _ChaptersSheetState extends State<_ChaptersSheet> {
+  // Opens near the current chapter, two one-line rows above it.
+  late final _scroll = ScrollController(
+    initialScrollOffset: () {
+      final player = context.read<PlayerProvider>();
+      final active = player.chapterIndexAt(player.position);
+      return active <= 2 ? 0.0 : (active - 2) * 56.0;
+    }(),
+  );
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -774,12 +794,14 @@ class _ChaptersSheet extends StatelessWidget {
     return FractionallySizedBox(
       heightFactor: .7,
       child: ListView.builder(
+        controller: _scroll,
         itemCount: track.chapters.length,
         itemBuilder: (context, index) {
           final chapter = track.chapters[index];
           final selected = index == active;
           return ListTile(
             selected: selected,
+            selectedTileColor: colors.primary.withValues(alpha: .16),
             leading: selected
                 ? Icon(Icons.graphic_eq_rounded, color: colors.primary)
                 : Text('${index + 1}'),
@@ -787,6 +809,9 @@ class _ChaptersSheet extends StatelessWidget {
               chapterTitle(chapter) ?? context.l10n.chapterDefault(index + 1),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
+              style: selected
+                  ? const TextStyle(fontWeight: FontWeight.w800)
+                  : null,
             ),
             trailing: Text(_time(Duration(milliseconds: chapter.startMs))),
             onTap: () {
