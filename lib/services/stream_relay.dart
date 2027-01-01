@@ -32,6 +32,25 @@ class RelayAnswer {
   }
 }
 
+/// The index at the end of a long MP4 file, as it comes in.
+class _Index {
+  _Index(this.start, int length) : bytes = Uint8List(length);
+
+  /// Where it starts in the file.
+  final int start;
+  final Uint8List bytes;
+  int filled = 0;
+  bool filling = true;
+  var _change = Completer<void>();
+
+  Future<void> get change => _change.future;
+
+  void announce() {
+    _change.complete();
+    _change = Completer<void>();
+  }
+}
+
 /// What has been received of a file: its start, and its end when it was read.
 class _Held {
   _Held(this.total, this.type, int capacity)
@@ -44,6 +63,9 @@ class _Held {
 
   /// The last bytes of the file, where some formats keep their index.
   Uint8List? tail;
+
+  /// Becomes [tail] once complete.
+  _Index? index;
 
   /// Whether a transfer is still adding to it without the player.
   bool filling = false;
@@ -178,6 +200,10 @@ class PatientFetcher {
   static const _longestStart = 8 * 1024 * 1024;
   static const _longestTail = 2 * 1024 * 1024;
 
+  /// An eighteen hour audiobook has an index of 11 MB, which the player
+  /// reads piece by piece before the first sound.
+  static const _longestIndex = 16 * 1024 * 1024;
+
   final _toPrepare = <Uri>[];
   _Preparation? _preparation;
   bool _preparing = false;
@@ -278,7 +304,7 @@ class PatientFetcher {
         trailingIndex(Uint8List.sublistView(held.bytes, 0, held.filled), total);
     // Players read from a little before it.
     final from = index == null ? total : max(0, index - 64 * 1024);
-    if (held.tail != null || from == total || total - from > _longestTail) {
+    if (held.tail != null || from == total || total - from > _longestIndex) {
       return;
     }
     final end = await _askOnce(uri, 'bytes=$from-${total - 1}', preparation);
@@ -393,7 +419,10 @@ class PatientFetcher {
     final prepared =
         preparation?.uri == uri ? await preparation!.held.future : null;
     final held = _files[uri] ?? prepared ?? _starts.remove(uri);
-    if (held != null) _keepFile(uri, held);
+    if (held != null) {
+      _keepFile(uri, held);
+      _wantIndex(uri, held, range);
+    }
     final kept = _fromMemory(held, range);
     if (kept != null) {
       return RelayAnswer(
@@ -419,6 +448,56 @@ class PatientFetcher {
       headers: answer.headers,
       body: _whole(uri, answer, stop, _keep(uri, answer)),
     );
+  }
+
+  /// Has a long index fetched whole, in one request, the first time the player
+  /// reads from it; that and later reads are answered as it comes in.
+  void _wantIndex(Uri uri, _Held held, String? range) {
+    if (held.tail != null || held.index != null) return;
+    final first = int.tryParse(
+        RegExp(r'^bytes=(\d+)-').firstMatch(range ?? '')?[1] ?? '');
+    final at = trailingIndex(
+        Uint8List.sublistView(held.bytes, 0, held.filled), held.total);
+    if (first == null || at == null) return;
+    final start = max(0, at - 64 * 1024);
+    final length = held.total - start;
+    if (first < start || length <= _longestTail || length > _longestIndex) {
+      return;
+    }
+    final index = held.index = _Index(start, length);
+    unawaited(_fillIndex(uri, held, index));
+  }
+
+  Future<void> _fillIndex(Uri uri, _Held held, _Index index) async {
+    StreamIterator<List<int>>? chunks;
+    try {
+      final answer = await _ask(
+          uri, 'bytes=${index.start}-${held.total - 1}', () => false);
+      if (answer == null) return;
+      chunks = StreamIterator(answer.body);
+      if (answer.firstByte != index.start || _totalOf(answer) != held.total) {
+        return;
+      }
+      while (index.filled < index.bytes.length &&
+          await chunks.moveNext().timeout(const Duration(seconds: 15))) {
+        final chunk = chunks.current;
+        final length = min(chunk.length, index.bytes.length - index.filled);
+        index.bytes.setRange(index.filled, index.filled + length, chunk);
+        index.filled += length;
+        index.announce();
+      }
+      if (index.filled == index.bytes.length) held.tail = index.bytes;
+    } on IOException {
+      // Whoever reads it asks for the rest.
+    } on TimeoutException {
+      // Same.
+    } finally {
+      held.index = null;
+      index
+        ..filling = false
+        ..announce();
+      unawaited(chunks?.cancel());
+    }
   }
 
   static int _totalOf(RelayAnswer answer) => answer.status == HttpStatus.ok
@@ -477,7 +556,12 @@ class PatientFetcher {
     final tail = held.tail;
     final tailStart = total - (tail?.length ?? 0);
     final inTail = tail != null && first >= tailStart;
-    if (!inTail && first >= held.filled && !(held.filling && first == 0)) {
+    final index = held.index;
+    final inIndex = !inTail && index != null && first >= index.start;
+    if (!inTail &&
+        !inIndex &&
+        first >= held.filled &&
+        !(held.filling && first == 0)) {
       return null;
     }
     return RelayAnswer(
@@ -491,8 +575,24 @@ class PatientFetcher {
       body: inTail
           ? Stream.value(Uint8List.sublistView(
               tail, first - tailStart, last - tailStart + 1))
-          : _read(held, first, last),
+          : inIndex
+              ? _readIndex(index, first, last)
+              : _read(held, first, last),
     );
+  }
+
+  Stream<List<int>> _readIndex(_Index index, int first, int last) async* {
+    for (var at = first - index.start; at <= last - index.start;) {
+      final end = min(last - index.start + 1, index.filled);
+      if (end > at) {
+        yield Uint8List.sublistView(index.bytes, at, end);
+        at = end;
+      } else if (index.filling) {
+        await index.change;
+      } else {
+        return;
+      }
+    }
   }
 
   Stream<List<int>> _read(_Held held, int first, int last) async* {

@@ -478,7 +478,9 @@ class PlayerProvider extends ChangeNotifier {
         await _player.seek(position, index: index);
       }
       _pendingRestore = (index: index, position: position);
-      if (position == Duration.zero || !track.isAudiobook) prepare([track]);
+      // Even for a bookmark far into a book: opening it reads its start and
+      // its index first.
+      prepare([track]);
     } finally {
       _restoreIndex = null;
     }

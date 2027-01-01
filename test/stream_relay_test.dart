@@ -236,4 +236,70 @@ void main() {
         isNull);
     expect(trailingIndex(Uint8List(64), 1000), isNull);
   });
+
+  group('a long index at the end of an audiobook', () {
+    // ftyp, then the sound, then an index of 3 MB.
+    const indexAt = 1024 * 1024;
+    const total = 4 * 1024 * 1024;
+    final book = Uint8List(total);
+    for (var i = 0; i < total; i++) {
+      book[i] = i % 251;
+    }
+    book.setAll(0, [0, 0, 0, 16, ...'ftyp'.codeUnits]);
+    ByteData.sublistView(book).setUint32(16, indexAt - 16);
+    book.setAll(20, 'mdat'.codeUnits);
+    ByteData.sublistView(book).setUint32(indexAt, total - indexAt);
+    book.setAll(indexAt + 4, 'moov'.codeUnits);
+
+    /// [cutAfter] ends the first transfer of the index early.
+    PatientFetcher server({int? cutAfter}) {
+      var cut = cutAfter;
+      return PatientFetcher((uri, range) async {
+        asked.add((uri.pathSegments.last, range));
+        final bounds = RegExp(r'bytes=(\d+)-(\d*)').firstMatch(range ?? '');
+        final from = int.parse(bounds?[1] ?? '0');
+        final to = int.tryParse(bounds?[2] ?? '') ?? total - 1;
+        final stop = cut != null && from > 0 ? from + cut! : null;
+        if (stop != null) cut = null;
+        return RelayAnswer(
+          status: 206,
+          length: to - from + 1,
+          headers: {'content-range': 'bytes $from-$to/$total'},
+          body: () async* {
+            for (var at = from; at <= to; at += 65536) {
+              if (stop != null && at >= stop) throw const HttpException('cut');
+              await Future<void>.delayed(Duration.zero);
+              yield Uint8List.sublistView(
+                  book, at, at + 65536 > to ? to + 1 : at + 65536);
+            }
+          }(),
+        );
+      }, retryDelay: const Duration(milliseconds: 1));
+    }
+
+    final uri = Uri.parse('https://music.example/book.m4b');
+
+    test('is fetched once, however often the player reads it', () async {
+      final relay = server();
+      await read(await relay.open(uri, range: 'bytes=0-65535'));
+      asked.clear();
+      // Reads that overlap, the second while the index is still coming in.
+      final reads = await Future.wait([
+        for (final from in [indexAt, indexAt + 500000, total - 1000])
+          relay.open(uri, range: 'bytes=$from-').then(read),
+      ]);
+      expect(reads[0], book.sublist(indexAt));
+      expect(reads[1], book.sublist(indexAt + 500000));
+      expect(reads[2], book.sublist(total - 1000));
+      await read(await relay.open(uri, range: 'bytes=$indexAt-'));
+      expect(asked, [('book.m4b', 'bytes=${indexAt - 65536}-${total - 1}')]);
+    });
+
+    test('is completed when its transfer is cut short', () async {
+      final relay = server(cutAfter: 200000);
+      await read(await relay.open(uri, range: 'bytes=0-65535'));
+      expect(await read(await relay.open(uri, range: 'bytes=$indexAt-')),
+          book.sublist(indexAt));
+    });
+  });
 }
