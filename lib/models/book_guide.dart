@@ -96,6 +96,22 @@ class BookGuide {
           if (note.at(positionMs) case final state?) (note: note, state: state),
       ];
 
+  /// Whom each name stands for at [positionMs], as character ids. A name can
+  /// pass from one to another: the last to take it has it.
+  Map<String, String> namesAt(int positionMs) {
+    final taken = <String, ({int fromMs, String id})>{};
+    for (final character in characters) {
+      if (character.at(positionMs) == null) continue;
+      for (final MapEntry(key: name, value: fromMs)
+          in character.names.entries) {
+        if (fromMs > positionMs) continue;
+        if (fromMs < (taken[name]?.fromMs ?? 0)) continue;
+        taken[name] = (fromMs: fromMs, id: character.id);
+      }
+    }
+    return taken.map((name, who) => MapEntry(name, who.id));
+  }
+
   /// Changes only when [at] would, to rebuild no more than needed.
   int revisionAt(int positionMs) {
     bool past(int fromMs) => fromMs <= positionMs;
@@ -256,6 +272,7 @@ class GuideCharacter {
     required this.states,
     this.avatar,
     this.image,
+    this.names = const {},
   });
 
   factory GuideCharacter.fromJson(Map<String, Object?> json) {
@@ -264,6 +281,11 @@ class GuideCharacter {
       id: json['id']! as String,
       avatar: avatar == null ? null : base64Decode(avatar),
       image: json['image'] as String?,
+      names: {
+        for (final MapEntry(:key, :value)
+            in (json['names'] as Map<Object?, Object?>? ?? const {}).entries)
+          key! as String: (value! as num).toInt(),
+      },
       states: [
         for (final item in json['states']! as List<Object?>)
           GuideCharacterState.fromJson((item! as Map).cast<String, Object?>()),
@@ -276,6 +298,9 @@ class GuideCharacter {
 
   /// Large portrait: a file name, as in [GuideScene.image].
   final String? image;
+
+  /// What the text calls them, and from when saying so gives nothing away.
+  final Map<String, int> names;
 
   /// What is known of the character as the book goes on. Each replaces the
   /// one before, name included: some only reveal theirs late.

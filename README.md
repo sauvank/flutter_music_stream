@@ -18,7 +18,7 @@ La version Android prend en charge Android 7.0 (API 24) et versions ultérieures
 - widget d’écran d’accueil Android avec les commandes de lecture ;
 - synchronisation chiffrée de bout en bout des favoris, écoutes, playlists, serveurs et positions de livres audio via le compte MusicStream, avec historique local des 30 dernières synchronisations ;
 - thème système, clair ou sombre au choix ; interface en français ou en anglais ;
-- livres audio : résumé de ce qui précède et fiches des personnages, limités au passage déjà écouté (fichier `.guide.json` à côté du livre), avec, si le guide en contient, images des scènes, lexique, carte et texte qui suit la voix ;
+- livres audio : résumé de ce qui précède et fiches des personnages, limités au passage déjà écouté (fichier `.guide.json` à côté du livre), avec, si le guide en contient, images des scènes, lexique, carte et texte qui suit la voix mot à mot, avec les noms qui ouvrent les fiches ;
 - livres audio : marque-pages annotés et synchronisés, retour en arrière selon la durée de la pause, retour au départ de la minuterie ;
 - création et modification de playlists locales avec description facultative et ordre personnalisable par glisser-déposer ; lecture aléatoire des morceaux, favoris, collections et playlists ;
 - mini-lecteur à gestes (glisser pour changer de morceau, vers le haut pour ouvrir Lecture), repère du morceau en cours dans les listes et retour système vers l’onglet précédent ;

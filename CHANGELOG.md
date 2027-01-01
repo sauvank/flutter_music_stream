@@ -1,5 +1,10 @@
 # Historique
 
+## 2027-01-01 — Livres audio : texte mot à mot
+
+- Onglet « Texte » : chaque mot s’allume quand la voix le dit.
+- Les noms des personnages déjà rencontrés sont soulignés et ouvrent leur fiche.
+
 ## 2027-01-01 — Livres audio : reprise, marque-pages, lexique, carte, texte
 
 - Reprise : plus la pause a été longue, plus le livre revient en arrière (3 s à 30 s), sans sortir du chapitre. Un endroit choisi pendant la pause est respecté.

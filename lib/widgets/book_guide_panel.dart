@@ -75,7 +75,7 @@ class _BookGuidePanelState extends State<BookGuidePanel> {
         ),
         Expanded(
           child: tab == _Tab.text
-              ? BookTextView(track: track, file: guide.text!)
+              ? BookTextView(track: track, guide: guide, file: guide.text!)
               : HeardSoFar(
                   track: track,
                   guide: guide,

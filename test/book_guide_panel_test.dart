@@ -36,6 +36,7 @@ void main() {
       for (final (id, ms) in [('Ana', 0), ('Bob', 0), ('Zed', 90000)])
         {
           'id': id,
+          'names': {id: 0, if (id == 'Bob') 'Bob Lee': 0},
           'states': [
             {'fromMs': ms, 'name': id, 'text': 'About $id'},
           ],
@@ -60,7 +61,16 @@ void main() {
     'text': 'text.json',
   }));
   final text = BookText([
-    for (var i = 0; i < 100; i++) (fromMs: i * 10000, text: 'Line $i.'),
+    for (var i = 0; i < 100; i++)
+      (
+        fromMs: i * 10000,
+        text: i == 60 ? 'Said « Bob Lee » to Zed and Bobby.' : 'Line $i.',
+        wordsMs: i == 60
+            ? [
+                for (final s in [0, 2, 2, 3, 3, 4, 5, 6, 7]) 600000 + s * 1000
+              ]
+            : const [],
+      ),
   ]);
 
   late FakeAudioPlayer audio;
@@ -153,6 +163,77 @@ void main() {
     await tester.tap(find.text('Line 50.'));
     await tester.pumpAndSettle();
     expect(audio.currentPosition, const Duration(seconds: 500));
+  });
+
+  testWidgets('words light up with the voice, and names open their card',
+      (tester) async {
+    await show(tester, const BookGuidePanel());
+    await tester.tap(find.text('Texte'));
+    await tester.pumpAndSettle();
+
+    final line = find.textContaining('Said');
+    String? lit() {
+      String? found;
+      tester
+          .widget<RichText>(
+              find.descendant(of: line, matching: find.byType(RichText)))
+          .text
+          .visitChildren((span) {
+        if (span.style?.backgroundColor != null) {
+          found = '${found ?? ''}${(span as TextSpan).text}';
+        }
+        return true;
+      });
+      return found;
+    }
+
+    audio.emitPosition(const Duration(milliseconds: 600500));
+    await tester.pumpAndSettle();
+    expect(lit(), 'Said');
+    final size = tester.getSize(line);
+    audio.emitPosition(const Duration(milliseconds: 602000));
+    await tester.pumpAndSettle();
+    expect(lit(), '« Bob', reason: 'the quotation mark goes with its word');
+    audio.emitPosition(const Duration(milliseconds: 603000));
+    await tester.pumpAndSettle();
+    expect(lit(), 'Lee »');
+    expect(tester.getSize(line), size);
+
+    await tester.tapOnText(find.textRange.ofSubstring('Bob').first);
+    await tester.pumpAndSettle();
+    expect(find.text('About Bob'), findsOneWidget);
+  });
+
+  test('a name is tied to its character from its own moment on', () {
+    final guide = BookGuide.parse(jsonEncode({
+      'version': 1,
+      'characters': [
+        for (final (id, from, names) in [
+          ('father', 0, {'Tuek': 0, 'Secret': 5000}),
+          ('son', 9000, {'Tuek': 9000}),
+        ])
+          {
+            'id': id,
+            'names': names,
+            'states': [
+              {'fromMs': from, 'name': id, 'text': ''},
+            ],
+          },
+      ],
+    }));
+    expect(guide.namesAt(100), {'Tuek': 'father'});
+    expect(guide.namesAt(6000), {'Tuek': 'father', 'Secret': 'father'});
+    expect(guide.namesAt(9000), {'Tuek': 'son', 'Secret': 'father'});
+  });
+
+  test('word times that do not fit the line are left out', () {
+    final text = BookText.parse('{"lines":[[1000,"one two",[0,500]],'
+        '[2000,"one two",[0]],[3000,"one"]]}');
+    expect(text.lines.map((line) => line.wordsMs), [
+      [1000, 1500],
+      isEmpty,
+      isEmpty,
+    ]);
   });
 
   testWidgets('shows who is in the scene, known characters only',
