@@ -7,6 +7,7 @@ import '../../providers/book_guide_provider.dart';
 import '../../providers/library_provider.dart';
 import '../../providers/player_provider.dart';
 import '../../widgets/book_guide_panel.dart';
+import '../../widgets/book_scene.dart';
 import '../../widgets/track_artwork.dart';
 import '../lyrics_sheet.dart';
 import '../now_playing_screen.dart';
@@ -57,8 +58,7 @@ class DesktopSidePanel extends StatelessWidget {
               tooltip: l10n.closePanel,
               iconSize: 20,
               color: DesktopColors.of(context).muted,
-              onPressed: () =>
-                  context.read<DesktopNavigator>().showPanel(null),
+              onPressed: () => context.read<DesktopNavigator>().showPanel(null),
               icon: const Icon(Icons.close_rounded),
             ),
           ]),
@@ -99,10 +99,19 @@ class _NowPlaying extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 6, 16, 20),
       children: [
         LayoutBuilder(
-          builder: (context, constraints) => TrackArtwork(
-            track: track,
-            size: constraints.maxWidth,
+          builder: (context, constraints) => ClipRRect(
             borderRadius: BorderRadius.circular(12),
+            child: SizedBox.square(
+              dimension: constraints.maxWidth,
+              child: BookSceneCover(
+                track: track,
+                child: TrackArtwork(
+                  track: track,
+                  size: constraints.maxWidth,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+            ),
           ),
         ),
         const SizedBox(height: 16),

@@ -5,8 +5,9 @@ import '../l10n/l10n.dart';
 import '../models/book_guide.dart';
 import '../models/music_track.dart';
 import '../providers/book_guide_provider.dart';
-import '../providers/library_provider.dart';
 import '../providers/player_provider.dart';
+import 'book_scene.dart';
+import 'heard_so_far.dart';
 
 Future<void> showBookGuideSheet(BuildContext context) =>
     showModalBottomSheet<void>(
@@ -28,8 +29,10 @@ class BookGuidePanel extends StatefulWidget {
   State<BookGuidePanel> createState() => _BookGuidePanelState();
 }
 
+enum _Tab { story, characters, scenes }
+
 class _BookGuidePanelState extends State<BookGuidePanel> {
-  bool _characters = false;
+  _Tab _tab = _Tab.story;
 
   @override
   Widget build(BuildContext context) {
@@ -38,73 +41,51 @@ class _BookGuidePanelState extends State<BookGuidePanel> {
         context.select<PlayerProvider, MusicTrack?>((player) => player.current);
     final guide = context.watch<BookGuideProvider>().guideOf(track);
     if (track == null || guide == null) return const SizedBox.shrink();
+    final tab = _tab == _Tab.scenes && guide.scenes.isEmpty ? _Tab.story : _tab;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-          child: SegmentedButton<bool>(
+          child: SegmentedButton<_Tab>(
             showSelectedIcon: false,
             segments: [
-              ButtonSegment(value: false, label: Text(l10n.guideStory)),
-              ButtonSegment(value: true, label: Text(l10n.guideCharacters)),
+              ButtonSegment(value: _Tab.story, label: Text(l10n.guideStory)),
+              ButtonSegment(
+                  value: _Tab.characters, label: Text(l10n.guideCharacters)),
+              if (guide.scenes.isNotEmpty)
+                ButtonSegment(
+                    value: _Tab.scenes, label: Text(l10n.guideScenes)),
             ],
-            selected: {_characters},
-            onSelectionChanged: (value) =>
-                setState(() => _characters = value.single),
+            selected: {tab},
+            onSelectionChanged: (value) => setState(() => _tab = value.single),
           ),
         ),
         Expanded(
-          child: _HeardSoFar(
+          child: HeardSoFar(
             track: track,
             guide: guide,
             builder: (view) {
-              if (_characters ? view.characters.isEmpty : view.recaps.isEmpty) {
+              final empty = switch (tab) {
+                _Tab.story => view.recaps.isEmpty,
+                _Tab.characters => view.characters.isEmpty,
+                _Tab.scenes => view.scenes.isEmpty,
+              };
+              if (empty) {
                 return Padding(
                   padding: const EdgeInsets.all(24),
                   child: Text(l10n.guideTooEarly, textAlign: TextAlign.center),
                 );
               }
-              return _characters ? _Characters(view: view) : _Story(view: view);
+              return switch (tab) {
+                _Tab.story => _Story(view: view),
+                _Tab.characters => _Characters(view: view),
+                _Tab.scenes => _Scenes(track: track, view: view),
+              };
             },
           ),
         ),
       ],
-    );
-  }
-}
-
-/// Rebuilds when the position reaches something new, not on every tick.
-class _HeardSoFar extends StatelessWidget {
-  const _HeardSoFar({
-    required this.track,
-    required this.guide,
-    required this.builder,
-  });
-  final MusicTrack track;
-  final BookGuide guide;
-  final Widget Function(BookGuideView view) builder;
-
-  @override
-  Widget build(BuildContext context) {
-    final player = context.read<PlayerProvider>();
-    // A book not opened yet stands at 0:00: its bookmark tells better.
-    final bookmark = context.select<LibraryProvider, int>((library) =>
-        (library.trackById(track.id) ?? track).lastPositionMs);
-    int? revision;
-    Widget? shown;
-    return ValueListenableBuilder<Duration>(
-      valueListenable: player.positionListenable,
-      builder: (context, position, _) {
-        final heard =
-            position > Duration.zero ? position.inMilliseconds : bookmark;
-        final now = guide.revisionAt(heard);
-        if (shown == null || now != revision) {
-          revision = now;
-          shown = builder(guide.at(heard));
-        }
-        return shown!;
-      },
     );
   }
 }
@@ -145,6 +126,35 @@ class _Story extends StatelessWidget {
       ],
     );
   }
+}
+
+class _Scenes extends StatelessWidget {
+  const _Scenes({required this.track, required this.view});
+  final MusicTrack track;
+  final BookGuideView view;
+
+  @override
+  Widget build(BuildContext context) => ListView.separated(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        itemCount: view.scenes.length,
+        separatorBuilder: (_, __) => const SizedBox(height: 12),
+        itemBuilder: (context, index) => AspectRatio(
+          aspectRatio: 16 / 9,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: GestureDetector(
+              onTap: () => showBookScenes(context, track, view.scenes, index),
+              child: BookSceneImage(
+                track: track,
+                scene: view.scenes[index],
+                placeholder: ColoredBox(
+                  color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
 }
 
 class _Section extends StatelessWidget {

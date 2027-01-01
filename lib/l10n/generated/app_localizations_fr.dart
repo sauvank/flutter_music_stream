@@ -2053,6 +2053,15 @@ class AppLocalizationsFr extends AppLocalizations {
   String get guideCharacters => 'Personnages';
 
   @override
+  String get guideScenes => 'Scènes';
+
+  @override
+  String get guideSceneEarlier => 'Scène précédente';
+
+  @override
+  String get guideSceneLater => 'Scène suivante';
+
+  @override
   String get guideLastChapter => 'Au chapitre précédent';
 
   @override

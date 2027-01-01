@@ -1,5 +1,9 @@
 # Historique
 
+## 2027-01-01 — Images des scènes des livres audio
+
+- Livre audio : si le guide en contient, l’image de la scène en cours remplace la pochette (écran Lecture, panneau PC). La toucher l’ouvre en plein écran, avec les scènes déjà passées ; un onglet « Scènes » les liste dans le guide. Aucune scène à venir n’est visible.
+
 ## 2027-01-01 — Résumé et personnages des livres audio
 
 - Livre audio : un bouton ouvre le résumé de ce qui précède et les fiches des personnages, sur PC (barre de lecture) et téléphone (écran Lecture). Rien n’est montré au-delà de la position d’écoute ; les fiches évoluent avec le livre. Le contenu vient d’un fichier `.guide.json` placé à côté du livre sur le serveur, gardé ensuite hors ligne.

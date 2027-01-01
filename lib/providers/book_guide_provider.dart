@@ -23,6 +23,9 @@ class BookGuideProvider extends ChangeNotifier {
   final Map<Uri, BookGuide?> _guides = {};
   final Map<Uri, DateTime> _failures = {};
   final Set<Uri> _loading = {};
+
+  /// Last pictures shown, oldest first.
+  final Map<Uri, Future<Uint8List>> _scenes = {};
   bool _disposed = false;
 
   /// The guide of [track] once found; null meanwhile, or without one.
@@ -32,6 +35,29 @@ class BookGuideProvider extends ChangeNotifier {
     if (address == null) return null;
     if (!_guides.containsKey(address)) unawaited(_load(address));
     return _guides[address];
+  }
+
+  /// A picture of the guide of [track]; fails when it cannot be had.
+  Future<Uint8List> scene(MusicTrack track, String image) {
+    final guide = BookGuideService.addressOf(track);
+    final address =
+        guide == null ? null : BookGuideService.sceneAddress(guide, image);
+    if (address == null) return Future.error(ArgumentError.value(image));
+    final known = _scenes.remove(address);
+    if (known != null) return _scenes[address] = known;
+    if (_scenes.length >= 24) _scenes.remove(_scenes.keys.first);
+    return _scenes[address] = _scene(address);
+  }
+
+  Future<Uint8List> _scene(Uri address) async {
+    try {
+      await prepare?.call();
+      return await _service.scene(address, headers: headersFor(address));
+    } catch (_) {
+      // Asked again next time it is shown.
+      unawaited(_scenes.remove(address));
+      rethrow;
+    }
   }
 
   Future<void> _load(Uri address) async {

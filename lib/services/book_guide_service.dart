@@ -33,6 +33,37 @@ class BookGuideService {
     return address == source ? null : Uri.tryParse(address);
   }
 
+  /// Where [image] of the guide at [address] is. Null for anything but a plain
+  /// picture name: the guide must not choose what else gets requested.
+  static Uri? sceneAddress(Uri address, String image) {
+    if (!RegExp(r'^[\w-]+\.(jpg|jpeg|png|webp)$').hasMatch(image)) return null;
+    final folder =
+        '$address'.replaceFirst(RegExp(r'\.guide\.json$'), '.scenes/');
+    return folder == '$address' ? null : Uri.tryParse('$folder$image');
+  }
+
+  /// A picture of the guide, from its copy on the device when there is one.
+  Future<Uint8List> scene(
+    Uri address, {
+    Map<String, String> headers = const {},
+  }) async {
+    final key = sha256.convert(utf8.encode('$address')).toString();
+    final copy =
+        File(p.join((await _directory()).path, 'guides', 'scenes', key));
+    if (await copy.exists()) return copy.readAsBytes();
+    final response = await _dio.get<List<int>>(
+      address.toString(),
+      options: Options(headers: headers, responseType: ResponseType.bytes),
+    );
+    final bytes = Uint8List.fromList(response.data!);
+    await copy.parent.create(recursive: true);
+    // Renamed once whole: a cut download must not pass for a picture.
+    final partial = File('${copy.path}.part');
+    await partial.writeAsBytes(bytes, flush: true);
+    await partial.rename(copy.path);
+    return bytes;
+  }
+
   /// Null when the book has no guide. Throws when that cannot be told: the
   /// server is out of reach and no copy was kept.
   Future<BookGuide?> load(
@@ -40,8 +71,7 @@ class BookGuideService {
     Map<String, String> headers = const {},
   }) async {
     final key = sha256.convert(utf8.encode('$address')).toString();
-    final copy =
-        File(p.join((await _directory()).path, 'guides', '$key.json'));
+    final copy = File(p.join((await _directory()).path, 'guides', '$key.json'));
     try {
       final response = await _dio.get<String>(
         address.toString(),

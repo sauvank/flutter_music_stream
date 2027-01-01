@@ -13,6 +13,7 @@ import '../services/audio_output_service.dart';
 import '../widgets/artwork_scheme.dart';
 import '../widgets/audio_visualizer.dart';
 import '../widgets/book_guide_panel.dart';
+import '../widgets/book_scene.dart';
 import '../widgets/track_artwork.dart';
 import 'lyrics_sheet.dart';
 import '../l10n/l10n.dart';
@@ -178,10 +179,13 @@ class NowPlayingScreen extends StatelessWidget {
                               child: Stack(
                                 fit: StackFit.expand,
                                 children: [
-                                  TrackArtwork(
+                                  BookSceneCover(
                                     track: track,
-                                    size: artworkSize,
-                                    borderRadius: BorderRadius.circular(42),
+                                    child: TrackArtwork(
+                                      track: track,
+                                      size: artworkSize,
+                                      borderRadius: BorderRadius.circular(42),
+                                    ),
                                   ),
                                   AudioVisualizer(height: artworkSize * .2),
                                 ],
@@ -406,8 +410,7 @@ class NowPlayingScreen extends StatelessWidget {
                         // Unknown values say nothing; they are left out.
                         if (track.album != MusicTrack.unknownAlbum)
                           _MetadataPill(
-                              icon: Icons.album_rounded,
-                              label: track.album),
+                              icon: Icons.album_rounded, label: track.album),
                         if (track.genre != MusicTrack.unknownGenre)
                           _MetadataPill(
                               icon: Icons.auto_awesome_rounded,
@@ -558,10 +561,12 @@ class _AudiobookPanel extends StatelessWidget {
                         item.durationMs != null)
                 ? queue
                 : const <MusicTrack>[];
-            final before = book.take(current < 0 ? 0 : current).fold<int>(
-                0, (sum, item) => sum + item.durationMs!);
-            final after = book.skip(current + 1).fold<int>(
-                0, (sum, item) => sum + item.durationMs!);
+            final before = book
+                .take(current < 0 ? 0 : current)
+                .fold<int>(0, (sum, item) => sum + item.durationMs!);
+            final after = book
+                .skip(current + 1)
+                .fold<int>(0, (sum, item) => sum + item.durationMs!);
             final bookTotal = before + total + after;
             final heard = before + position.inMilliseconds;
             final left = bookTotal - heard;

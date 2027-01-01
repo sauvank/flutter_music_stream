@@ -2010,6 +2010,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get guideCharacters => 'Characters';
 
   @override
+  String get guideScenes => 'Scenes';
+
+  @override
+  String get guideSceneEarlier => 'Previous scene';
+
+  @override
+  String get guideSceneLater => 'Next scene';
+
+  @override
   String get guideLastChapter => 'In the previous chapter';
 
   @override

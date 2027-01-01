@@ -8,6 +8,7 @@ class BookGuide {
     this.story = const [],
     this.recaps = const [],
     this.characters = const [],
+    this.scenes = const [],
   });
 
   /// Reads the file prepared for a book; entries are put in listening order.
@@ -23,6 +24,8 @@ class BookGuide {
       story: read('story', GuideRecap.fromJson)..sort(_byTime),
       recaps: read('recaps', GuideRecap.fromJson)..sort(_byTime),
       characters: read('characters', GuideCharacter.fromJson),
+      scenes: read('scenes', GuideScene.fromJson)
+        ..sort((a, b) => a.fromMs.compareTo(b.fromMs)),
     );
   }
 
@@ -35,6 +38,9 @@ class BookGuide {
   /// One recap per finished chapter.
   final List<GuideRecap> recaps;
   final List<GuideCharacter> characters;
+
+  /// Pictures of the story, each one shown from its moment on.
+  final List<GuideScene> scenes;
 
   /// Everything known at [positionMs], and nothing that comes later.
   BookGuideView at(int positionMs) {
@@ -51,6 +57,10 @@ class BookGuide {
           if (item.fromMs <= positionMs) item,
       ],
       characters: known,
+      scenes: [
+        for (final scene in scenes.reversed)
+          if (scene.fromMs <= positionMs) scene,
+      ],
     );
   }
 
@@ -62,7 +72,8 @@ class BookGuide {
         characters
             .expand((character) => character.states)
             .where((state) => past(state.fromMs))
-            .length;
+            .length +
+        scenes.where((scene) => past(scene.fromMs)).length;
   }
 }
 
@@ -72,6 +83,7 @@ class BookGuideView {
     required this.story,
     required this.recaps,
     required this.characters,
+    this.scenes = const [],
   });
   final GuideRecap? story;
 
@@ -82,7 +94,11 @@ class BookGuideView {
   final List<({GuideCharacter character, GuideCharacterState state})>
       characters;
 
-  bool get isEmpty => story == null && recaps.isEmpty && characters.isEmpty;
+  /// Most recent first.
+  final List<GuideScene> scenes;
+
+  bool get isEmpty =>
+      story == null && recaps.isEmpty && characters.isEmpty && scenes.isEmpty;
 }
 
 class GuideRecap {
@@ -97,6 +113,20 @@ class GuideRecap {
   final int fromMs;
   final int? chapter;
   final String text;
+}
+
+class GuideScene {
+  const GuideScene({required this.fromMs, required this.image});
+
+  factory GuideScene.fromJson(Map<String, Object?> json) => GuideScene(
+        fromMs: (json['fromMs']! as num).toInt(),
+        image: json['image']! as String,
+      );
+
+  final int fromMs;
+
+  /// File name in the `Book.scenes` folder beside the guide.
+  final String image;
 }
 
 class GuideCharacter {
