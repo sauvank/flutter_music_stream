@@ -789,6 +789,7 @@
   "syncNow": "Synchroniser maintenant",
   "syncOr": "ou",
   "syncPassphrase": "Phrase secrète",
+  "syncContinueInBrowser": "Terminez la connexion dans votre navigateur.",
   "syncNewPassphrase": "Nouvelle phrase secrète",
   "syncChangePassphrase": "Changer la phrase secrète",
   "syncChangePassphraseBody": "L’ancienne n’est pas demandée et rien n’est perdu. Vos autres appareils demanderont la nouvelle.",

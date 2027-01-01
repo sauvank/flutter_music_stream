@@ -1432,6 +1432,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get syncPassphrase => 'Passphrase';
 
   @override
+  String get syncContinueInBrowser => 'Finish signing in in your browser.';
+
+  @override
   String get syncNewPassphrase => 'New passphrase';
 
   @override

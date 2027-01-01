@@ -2342,6 +2342,12 @@ abstract class AppLocalizations {
   /// **'Phrase secrète'**
   String get syncPassphrase;
 
+  /// No description provided for @syncContinueInBrowser.
+  ///
+  /// In fr, this message translates to:
+  /// **'Terminez la connexion dans votre navigateur.'**
+  String get syncContinueInBrowser;
+
   /// No description provided for @syncNewPassphrase.
   ///
   /// In fr, this message translates to:

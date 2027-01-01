@@ -29,6 +29,8 @@ firebase apps:sdkconfig IOS <appId iOS> -o ios/Runner/GoogleService-Info.plist
   `--dart-define-from-file=<fichier hors dépôt>` avec la clé
   `FIREBASE_DESKTOP_CONFIG_B64`. Un build local sans elle s’ouvre normalement
   mais ne synchronise rien.
+- Connexion Google sur ordinateur : page `hosting/pc/login.html`, mise en ligne par
+  `firebase deploy --only hosting`.
 - Le plugin Gradle `com.google.gms.google-services` n’est appliqué que si
   `android/app/google-services.json` existe.
 - Google Sign-In sur Android exige l’empreinte SHA-1 de la clé de signature :

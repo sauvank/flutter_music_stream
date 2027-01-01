@@ -1,7 +1,9 @@
 # Historique
 
-## Prochaine version
+## 2027-01-01 — Connexion Google sur PC
 
+- Synchro (PC) : « Se connecter avec Google » s’ouvre dans le navigateur, puis l’app est connectée. L’association par QR depuis le téléphone reste proposée.
+- Livre audio en streaming (PC) : l’index d’un long M4B (11 Mo pour Dune) est demandé une seule fois et gardé en mémoire, pour ouvrir le livre plus vite.
 - Synchro (PC) : un e-mail ou un mot de passe refusé l’est clairement, au lieu de « Connexion impossible ».
 
 ## 2027-01-01 — Phrase secrète oubliée

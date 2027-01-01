@@ -1,8 +1,11 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/services.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+
+import 'browser_sign_in.dart';
 
 /// The signed-in sync account, independent of the auth backend.
 class SyncUser {
@@ -42,6 +45,9 @@ abstract class SyncAccount {
   SyncUser? get currentUser;
   Stream<SyncUser?> get changes;
   Future<void> signInWithGoogle();
+
+  /// Gives up a Google sign-in left unfinished in the browser.
+  void cancelGoogleSignIn();
   Future<void> signInWithEmail(String email, String password);
   Future<void> createAccount(String email, String password);
   Future<void> sendPasswordReset(String email);
@@ -62,6 +68,8 @@ class UnavailableSyncAccount implements SyncAccount {
   @override
   Future<void> signInWithGoogle() => _unavailable();
   @override
+  void cancelGoogleSignIn() {}
+  @override
   Future<void> signInWithEmail(String email, String password) => _unavailable();
   @override
   Future<void> createAccount(String email, String password) => _unavailable();
@@ -75,12 +83,20 @@ class UnavailableSyncAccount implements SyncAccount {
 }
 
 class FirebaseSyncAccount implements SyncAccount {
-  FirebaseSyncAccount({FirebaseAuth? auth, GoogleSignIn? google})
-      : _auth = auth ?? FirebaseAuth.instance,
+  FirebaseSyncAccount({
+    FirebaseAuth? auth,
+    GoogleSignIn? google,
+    BrowserSignIn Function()? browser,
+  })  : _newBrowser = browser,
+        _auth = auth ?? FirebaseAuth.instance,
         _google = google ?? GoogleSignIn(scopes: const ['email']);
 
   final FirebaseAuth _auth;
   final GoogleSignIn _google;
+
+  /// Set on computers, where the Google plugin does not exist.
+  final BrowserSignIn Function()? _newBrowser;
+  BrowserSignIn? _browser;
 
   @override
   bool get available => true;
@@ -92,7 +108,28 @@ class FirebaseSyncAccount implements SyncAccount {
   Stream<SyncUser?> get changes => _auth.authStateChanges().map(_toUser);
 
   @override
+  void cancelGoogleSignIn() => _browser?.cancel();
+
+  @override
   Future<void> signInWithGoogle() => _guard(() async {
+        if (_newBrowser case final newBrowser?) {
+          final browser = _browser = newBrowser();
+          final String? idToken;
+          try {
+            idToken = await browser.idToken();
+          } on IOException catch (error) {
+            throw SyncAuthException(
+                SyncAuthError.unknown, '${error.runtimeType}');
+          } finally {
+            _browser = null;
+          }
+          if (idToken == null) {
+            throw const SyncAuthException(SyncAuthError.cancelled);
+          }
+          await _auth.signInWithCredential(
+              GoogleAuthProvider.credential(idToken: idToken));
+          return;
+        }
         final account = await _google.signIn();
         if (account == null) {
           throw const SyncAuthException(SyncAuthError.cancelled);

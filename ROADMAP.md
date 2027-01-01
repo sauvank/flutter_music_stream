@@ -55,7 +55,9 @@
 - [ ] Valider sous Windows un téléchargement réel puis le retrait de la copie.
 - [x] Réduire le délai de démarrage en streaming : débuts de morceaux préparés en mémoire.
 - [ ] Vérifier ce gain dans l’app Windows avec le vrai serveur, et le démarrage Android sur téléphone.
-- [ ] Livre audio M4B de 1 Go en streaming : plus de 3 min avant de démarrer (index de 11 Mo en fin de fichier, à environ 50 Ko/s). Garder cet index en mémoire, puis vérifier que la lecture reprend au signet.
+- [x] Livre audio M4B de 1 Go en streaming : index de 11 Mo en fin de fichier demandé une seule fois et gardé en mémoire (3 s depuis OVH).
+- [ ] Mesurer le démarrage de Dune dans l’app Windows et vérifier que la lecture reprend au signet.
+- [ ] Connexion Google sur PC : essai avec un vrai compte.
 - [x] Livre audio : résumé et personnages jusqu’à la position d’écoute.
 - [x] Guide de Dune, livres premier et second : 29 portraits et 148 scènes (ComfyUI), en ligne.
 - [ ] Guide de Dune : remplacer les scènes ComfyUI restantes par celles de Codex (quota ChatGPT : environ 90 images par 5 h).

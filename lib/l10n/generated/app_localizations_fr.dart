@@ -1468,6 +1468,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get syncPassphrase => 'Phrase secrète';
 
   @override
+  String get syncContinueInBrowser =>
+      'Terminez la connexion dans votre navigateur.';
+
+  @override
   String get syncNewPassphrase => 'Nouvelle phrase secrète';
 
   @override

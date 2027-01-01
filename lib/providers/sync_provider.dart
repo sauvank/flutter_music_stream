@@ -89,6 +89,8 @@ class SyncProvider extends ChangeNotifier {
 
   Future<void> signInWithGoogle() => _run(_account.signInWithGoogle);
 
+  void cancelGoogleSignIn() => _account.cancelGoogleSignIn();
+
   Future<void> signInWithEmail(String email, String password) =>
       _run(() => _account.signInWithEmail(email, password));
 

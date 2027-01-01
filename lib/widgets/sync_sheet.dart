@@ -156,11 +156,16 @@ class _SyncSheetState extends State<_SyncSheet> {
   String? _error;
   bool _showPassphrase = false;
   bool _showPassword = false;
+
+  /// Google sign-in goes on in the browser.
+  bool _inBrowser = false;
+  SyncProvider? _waiting;
   String? _setupUid;
   Future<bool>? _hasSyncedData;
 
   @override
   void dispose() {
+    _waiting?.cancelGoogleSignIn();
     _passphrase.dispose();
     _confirmation.dispose();
     _email.dispose();
@@ -308,49 +313,41 @@ class _SyncSheetState extends State<_SyncSheet> {
     final l10n = context.l10n;
     final busy = sync.busy;
     return [
-      // google_sign_in has no Windows or Linux implementation: a phone signed
-      // in with Google signs the computer in through a QR code instead.
+      FilledButton.icon(
+        onPressed: busy ? null : () => _signInWithGoogle(context, sync),
+        icon: const Icon(Icons.account_circle_rounded),
+        label: Text(l10n.syncSignInGoogle),
+      ),
+      if (_inBrowser) ...[
+        const SizedBox(height: 10),
+        Text(l10n.syncContinueInBrowser, textAlign: TextAlign.center),
+        TextButton(
+          onPressed: sync.cancelGoogleSignIn,
+          child: Text(MaterialLocalizations.of(context).cancelButtonLabel),
+        ),
+      ],
+      // A phone already in sync also hands over its key: no passphrase to type.
       if (Platform.isWindows || Platform.isLinux) ...[
-        FilledButton.icon(
+        const SizedBox(height: 10),
+        FilledButton.tonalIcon(
           onPressed: busy ? null : () => showPairingQrDialog(context),
           icon: const Icon(Icons.qr_code_2_rounded),
           label: Text(l10n.pairSignInWithPhone),
         ),
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 14),
-          child: Row(
-            children: [
-              const Expanded(child: Divider()),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: Text(l10n.syncOr),
-              ),
-              const Expanded(child: Divider()),
-            ],
-          ),
-        ),
-      ] else ...[
-        FilledButton.icon(
-          onPressed: busy
-              ? null
-              : () => _guard(context, sync.signInWithGoogle, signIn: true),
-          icon: const Icon(Icons.account_circle_rounded),
-          label: Text(l10n.syncSignInGoogle),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 14),
-          child: Row(
-            children: [
-              const Expanded(child: Divider()),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: Text(l10n.syncOr),
-              ),
-              const Expanded(child: Divider()),
-            ],
-          ),
-        ),
       ],
+      Padding(
+        padding: const EdgeInsets.symmetric(vertical: 14),
+        child: Row(
+          children: [
+            const Expanded(child: Divider()),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Text(l10n.syncOr),
+            ),
+            const Expanded(child: Divider()),
+          ],
+        ),
+      ),
       TextField(
         controller: _email,
         keyboardType: TextInputType.emailAddress,
@@ -411,6 +408,17 @@ class _SyncSheetState extends State<_SyncSheet> {
         child: Text(l10n.syncForgotPassword),
       ),
     ];
+  }
+
+  Future<void> _signInWithGoogle(
+    BuildContext context,
+    SyncProvider sync,
+  ) async {
+    _waiting = sync;
+    setState(() => _inBrowser = Platform.isWindows || Platform.isLinux);
+    await _guard(context, sync.signInWithGoogle, signIn: true);
+    _waiting = null;
+    if (mounted) setState(() => _inBrowser = false);
   }
 
   Future<void> _resetPassword(BuildContext context, SyncProvider sync) async {

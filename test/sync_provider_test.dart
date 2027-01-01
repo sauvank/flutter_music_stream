@@ -462,6 +462,8 @@ class _FakeAccount implements SyncAccount {
   @override
   Future<void> signInWithGoogle() async => switchTo(const SyncUser(uid: 'me'));
   @override
+  void cancelGoogleSignIn() {}
+  @override
   Future<void> signInWithEmail(String email, String password) async =>
       switchTo(SyncUser(uid: 'me', email: email));
   @override

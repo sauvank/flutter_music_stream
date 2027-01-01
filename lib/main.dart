@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:just_audio_background/just_audio_background.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'providers/appearance_provider.dart';
 import 'providers/book_guide_provider.dart';
@@ -29,6 +30,7 @@ import 'services/playback_settings_service.dart';
 import 'services/remote_server_service.dart';
 import 'services/stream_relay.dart';
 import 'services/server_profile_service.dart';
+import 'services/sync/browser_sign_in.dart';
 import 'services/sync/sync_account.dart';
 import 'services/sync/sync_remote.dart';
 import 'services/sync/sync_service.dart';
@@ -123,7 +125,9 @@ Future<void> main() async {
   final sync = SyncProvider(
     SyncService(),
     firebaseReady ? FirestoreSyncRemote() : const _NoSyncRemote(),
-    firebaseReady ? FirebaseSyncAccount() : const UnavailableSyncAccount(),
+    firebaseReady
+        ? FirebaseSyncAccount(browser: _browserSignIn())
+        : const UnavailableSyncAccount(),
     library,
     servers: servers,
   );
@@ -347,4 +351,14 @@ class _NoSyncRemote implements SyncRemote {
     required RemoteSyncFile? replacing,
   }) =>
       Future.error(StateError('Sync unavailable'));
+}
+
+/// Google sign-in for computers, through a page of the sync project's site.
+BrowserSignIn Function()? _browserSignIn() {
+  final domain = desktopFirebaseOptions()?.authDomain;
+  if (!(Platform.isWindows || Platform.isLinux) || domain == null) return null;
+  return () => BrowserSignIn(
+        page: Uri.https(domain, '/pc/login'),
+        open: (uri) => launchUrl(uri, mode: LaunchMode.externalApplication),
+      );
 }

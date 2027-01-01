@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>MusicStream — Connexion</title>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; margin: 0; min-height: 100vh; display: grid; place-items: center; background: #f6f1fa; color: #1d1b20; }
+  main { max-width: 26rem; padding: 2rem; text-align: center; }
+  button { font: inherit; font-weight: 600; padding: .8rem 1.6rem; border: 0; border-radius: 2rem; background: #34468c; color: #fff; cursor: pointer; }
+  button:disabled { opacity: .5; }
+  @media (prefers-color-scheme: dark) { body { background: #141218; color: #e6e0e9; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>MusicStream</h1>
+  <p id="message"></p>
+  <button id="go" disabled></button>
+</main>
+<!-- Served by Firebase Hosting itself: the SDK and the project's public configuration. -->
+<script src="/__/firebase/10.14.1/firebase-app-compat.js"></script>
+<script src="/__/firebase/10.14.1/firebase-auth-compat.js"></script>
+<script src="/__/firebase/init.js"></script>
+<script>
+  // Signs in with Google, then hands the identity token to the MusicStream
+  // that opened this page: a form posted to this computer only.
+  const french = (navigator.language || 'fr').startsWith('fr');
+  const text = french ? {
+    ask: 'Connectez ce PC à votre compte MusicStream.',
+    go: 'Continuer avec Google',
+    bad: 'Ouvrez cette page depuis MusicStream.',
+    failed: 'La connexion a échoué. Réessayez.',
+  } : {
+    ask: 'Connect this computer to your MusicStream account.',
+    go: 'Continue with Google',
+    bad: 'Open this page from MusicStream.',
+    failed: 'Sign-in failed. Try again.',
+  };
+  const message = document.getElementById('message');
+  const go = document.getElementById('go');
+  go.textContent = text.go;
+  const asked = new URLSearchParams(location.hash.slice(1));
+  const port = Number(asked.get('port'));
+  const state = asked.get('state') || '';
+  history.replaceState(null, '', location.pathname);
+
+  if (!Number.isInteger(port) || port < 1024 || port > 65535 || !/^[\w-]{32,}$/.test(state)) {
+    message.textContent = text.bad;
+    go.hidden = true;
+  } else {
+    message.textContent = text.ask;
+    go.disabled = false;
+    go.onclick = async () => {
+      go.disabled = true;
+      try {
+        const auth = firebase.auth();
+        // Nothing stays signed in on this page.
+        await auth.setPersistence(firebase.auth.Auth.Persistence.NONE);
+        const provider = new firebase.auth.GoogleAuthProvider();
+        provider.setCustomParameters({ prompt: 'select_account' });
+        const result = await auth.signInWithPopup(provider);
+        const form = document.createElement('form');
+        form.method = 'post';
+        form.action = `http://127.0.0.1:${port}/`;
+        for (const [name, value] of Object.entries({ state, idToken: result.credential.idToken })) {
+          const field = document.createElement('input');
+          field.type = 'hidden';
+          field.name = name;
+          field.value = value;
+          form.append(field);
+        }
+        document.body.append(form);
+        form.submit();
+      } catch (error) {
+        message.textContent = `${text.failed} (${error.code || error.name})`;
+        go.disabled = false;
+      }
+    };
+  }
+</script>
+</body>
+</html>
