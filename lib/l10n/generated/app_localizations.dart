@@ -3241,6 +3241,48 @@ abstract class AppLocalizations {
   /// In fr, this message translates to:
   /// **'« {title} » est injoignable : pas de copie sur cet ordinateur et pas de réponse du serveur.'**
   String trackUnavailable(String title);
+
+  /// No description provided for @guideOpen.
+  ///
+  /// In fr, this message translates to:
+  /// **'Résumé et personnages'**
+  String get guideOpen;
+
+  /// No description provided for @guideStory.
+  ///
+  /// In fr, this message translates to:
+  /// **'Résumé'**
+  String get guideStory;
+
+  /// No description provided for @guideCharacters.
+  ///
+  /// In fr, this message translates to:
+  /// **'Personnages'**
+  String get guideCharacters;
+
+  /// No description provided for @guideLastChapter.
+  ///
+  /// In fr, this message translates to:
+  /// **'Au chapitre précédent'**
+  String get guideLastChapter;
+
+  /// No description provided for @guideStorySoFar.
+  ///
+  /// In fr, this message translates to:
+  /// **'L’histoire jusqu’ici'**
+  String get guideStorySoFar;
+
+  /// No description provided for @guideByChapter.
+  ///
+  /// In fr, this message translates to:
+  /// **'Chapitre par chapitre'**
+  String get guideByChapter;
+
+  /// No description provided for @guideTooEarly.
+  ///
+  /// In fr, this message translates to:
+  /// **'Rien à raconter pour l’instant : continuez l’écoute.'**
+  String get guideTooEarly;
 }
 
 class _AppLocalizationsDelegate

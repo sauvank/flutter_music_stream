@@ -2,6 +2,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:music_reader_app/models/book_guide.dart';
 import 'package:music_reader_app/models/music_playlist.dart';
 import 'package:music_reader_app/models/music_track.dart';
 import 'package:music_reader_app/screens/desktop/desktop_navigation.dart';
@@ -223,6 +224,31 @@ void main() {
     expect(app.player.position.inSeconds, closeTo(130, 2));
   });
 
+  testWidgets('the guide of a book stops where it is heard', (tester) async {
+    final app = await DesktopHarness.create(tracks: _tracks, guide: _guide);
+    final book = _tracks.last;
+    await app.player.playTrack(book, [book]);
+    await app.show(tester);
+    await tester.tap(find.byTooltip('Résumé et personnages'));
+    await settle(tester);
+    expect(find.text('Rien à raconter pour l’instant : continuez l’écoute.'),
+        findsOneWidget);
+
+    app.audio.emitPosition(const Duration(seconds: 70));
+    await settle(tester);
+    expect(find.text('Le prologue.'), findsOneWidget);
+    expect(find.text('La fin.'), findsNothing);
+    await tester.tap(find.text('Personnages'));
+    await settle(tester);
+    expect(find.text('L’inconnu'), findsOneWidget);
+    expect(find.text('Le roi'), findsNothing);
+
+    app.audio.emitPosition(const Duration(seconds: 130));
+    await settle(tester);
+    expect(find.text('L’inconnu'), findsNothing);
+    expect(find.text('Le roi'), findsOneWidget);
+  });
+
   testWidgets('volume is muted and restored', (tester) async {
     final app = await harness();
     await app.player.setVolume(.6);
@@ -332,6 +358,19 @@ final _tracks = [
         TrackChapter(startMs: 60000, title: 'Chapitre 1'),
       ]),
 ];
+
+const _guide = BookGuide(
+  recaps: [
+    GuideRecap(fromMs: 60000, chapter: 1, text: 'Le prologue.'),
+    GuideRecap(fromMs: 200000, chapter: 2, text: 'La fin.'),
+  ],
+  characters: [
+    GuideCharacter(id: 'roi', states: [
+      GuideCharacterState(fromMs: 30000, name: 'L’inconnu', text: 'Il marche.'),
+      GuideCharacterState(fromMs: 120000, name: 'Le roi', text: 'Il règne.'),
+    ]),
+  ],
+);
 
 final _playlist = MusicPlaylist(
   id: 'p',

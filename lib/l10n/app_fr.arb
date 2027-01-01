@@ -995,5 +995,12 @@
   "removedFromComputer": "{count, plural, one{Copie retirée. Le morceau reste disponible en streaming.} other{{count} copies retirées. Les morceaux restent disponibles en streaming.}}",
   "@removedFromComputer": {"placeholders": {"count": {"type": "int"}}},
   "trackUnavailable": "« {title} » est injoignable : pas de copie sur cet ordinateur et pas de réponse du serveur.",
-  "@trackUnavailable": {"placeholders": {"title": {"type": "String"}}}
+  "@trackUnavailable": {"placeholders": {"title": {"type": "String"}}},
+  "guideOpen": "Résumé et personnages",
+  "guideStory": "Résumé",
+  "guideCharacters": "Personnages",
+  "guideLastChapter": "Au chapitre précédent",
+  "guideStorySoFar": "L’histoire jusqu’ici",
+  "guideByChapter": "Chapitre par chapitre",
+  "guideTooEarly": "Rien à raconter pour l’instant : continuez l’écoute."
 }

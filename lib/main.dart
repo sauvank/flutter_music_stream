@@ -10,6 +10,7 @@ import 'package:just_audio_background/just_audio_background.dart';
 import 'package:provider/provider.dart';
 
 import 'providers/appearance_provider.dart';
+import 'providers/book_guide_provider.dart';
 import 'services/sync/desktop_firebase_options.dart';
 import 'providers/library_provider.dart';
 import 'providers/download_queue_provider.dart';
@@ -208,6 +209,12 @@ class MusicStreamApp extends StatelessWidget {
           ChangeNotifierProvider.value(value: serverLibrary),
           ChangeNotifierProvider.value(value: sync),
           ChangeNotifierProvider.value(value: appearance),
+          ChangeNotifierProvider(
+            create: (_) => BookGuideProvider(
+              headersFor: servers.headersFor,
+              prepare: servers.loadCredentials,
+            ),
+          ),
           ChangeNotifierProvider(
             create: (_) => _restoreQueue(PlayerProvider(
               headersFor: servers.headersFor,

@@ -545,5 +545,12 @@
   "onThisComputer": "Downloaded to this computer",
   "removeFromComputer": "Remove from this computer",
   "removedFromComputer": "{count, plural, one{Copy removed. The track still streams.} other{{count} copies removed. The tracks still stream.}}",
-  "trackUnavailable": "“{title}” is out of reach: no copy on this computer and no answer from the server."
+  "trackUnavailable": "“{title}” is out of reach: no copy on this computer and no answer from the server.",
+  "guideOpen": "Recap and characters",
+  "guideStory": "Recap",
+  "guideCharacters": "Characters",
+  "guideLastChapter": "In the previous chapter",
+  "guideStorySoFar": "The story so far",
+  "guideByChapter": "Chapter by chapter",
+  "guideTooEarly": "Nothing to tell yet: keep listening."
 }

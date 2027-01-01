@@ -6,11 +6,13 @@ import 'package:just_audio/just_audio.dart';
 import 'package:provider/provider.dart';
 
 import '../models/music_track.dart';
+import '../providers/book_guide_provider.dart';
 import '../providers/library_provider.dart';
 import '../providers/player_provider.dart';
 import '../services/audio_output_service.dart';
 import '../widgets/artwork_scheme.dart';
 import '../widgets/audio_visualizer.dart';
+import '../widgets/book_guide_panel.dart';
 import '../widgets/track_artwork.dart';
 import 'lyrics_sheet.dart';
 import '../l10n/l10n.dart';
@@ -691,6 +693,12 @@ class _AudiobookPanel extends StatelessWidget {
                 onPressed: () => _showChapters(context),
                 icon: const Icon(Icons.list_rounded),
                 label: Text(l10n.chapters),
+              ),
+            if (context.watch<BookGuideProvider>().guideOf(track) != null)
+              OutlinedButton.icon(
+                onPressed: () => showBookGuideSheet(context),
+                icon: const Icon(Icons.auto_stories_outlined),
+                label: Text(l10n.guideOpen),
               ),
           ],
         ),

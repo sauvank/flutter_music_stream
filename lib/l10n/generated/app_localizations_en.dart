@@ -1,5 +1,5 @@
-// ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -1999,4 +1999,25 @@ class AppLocalizationsEn extends AppLocalizations {
   String trackUnavailable(String title) {
     return '“$title” is out of reach: no copy on this computer and no answer from the server.';
   }
+
+  @override
+  String get guideOpen => 'Recap and characters';
+
+  @override
+  String get guideStory => 'Recap';
+
+  @override
+  String get guideCharacters => 'Characters';
+
+  @override
+  String get guideLastChapter => 'In the previous chapter';
+
+  @override
+  String get guideStorySoFar => 'The story so far';
+
+  @override
+  String get guideByChapter => 'Chapter by chapter';
+
+  @override
+  String get guideTooEarly => 'Nothing to tell yet: keep listening.';
 }

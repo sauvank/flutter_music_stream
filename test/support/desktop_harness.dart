@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:music_reader_app/l10n/l10n.dart';
 import 'package:music_reader_app/models/music_playlist.dart';
 import 'package:music_reader_app/models/music_track.dart';
+import 'package:music_reader_app/providers/book_guide_provider.dart';
 import 'package:music_reader_app/providers/download_queue_provider.dart';
 import 'package:music_reader_app/providers/library_provider.dart';
 import 'package:music_reader_app/providers/player_provider.dart';
@@ -11,6 +12,7 @@ import 'package:music_reader_app/providers/server_library.dart';
 import 'package:music_reader_app/providers/server_provider.dart';
 import 'package:music_reader_app/screens/desktop/desktop_navigation.dart';
 import 'package:music_reader_app/screens/desktop/desktop_shell.dart';
+import 'package:music_reader_app/models/book_guide.dart';
 import 'package:music_reader_app/services/library_service.dart';
 import 'package:music_reader_app/services/playlist_service.dart';
 import 'package:music_reader_app/services/remote_server_service.dart';
@@ -21,11 +23,12 @@ import 'fake_audio_player.dart';
 
 /// The desktop window over an in-memory library and a silent player.
 class DesktopHarness {
-  DesktopHarness._(this.library, this.audio, this.player);
+  DesktopHarness._(this.library, this.audio, this.player, this._guide);
 
   static Future<DesktopHarness> create({
     required List<MusicTrack> tracks,
     List<MusicPlaylist> playlists = const [],
+    BookGuide? guide,
   }) async {
     final library = LibraryProvider(_Tracks(tracks), _Playlists(playlists));
     await library.load();
@@ -34,12 +37,14 @@ class DesktopHarness {
       library,
       audio,
       PlayerProvider(audioPlayer: audio, fadeDuration: Duration.zero),
+      _Guide(guide),
     );
   }
 
   final LibraryProvider library;
   final FakeAudioPlayer audio;
   final PlayerProvider player;
+  final _Guide _guide;
   final navigator = DesktopNavigator();
   late final _downloads = _NoDownloads(library);
   late final _servers =
@@ -59,6 +64,7 @@ class DesktopHarness {
       providers: [
         ChangeNotifierProvider<LibraryProvider>.value(value: library),
         ChangeNotifierProvider<PlayerProvider>.value(value: player),
+        ChangeNotifierProvider<BookGuideProvider>.value(value: _guide),
         ChangeNotifierProvider<DownloadQueueProvider>.value(value: _downloads),
         ChangeNotifierProvider<ServerProvider>.value(value: _servers),
         ChangeNotifierProvider(create: (_) => ServerLibrary(library, _servers)),
@@ -93,6 +99,15 @@ class DesktopHarness {
 Future<void> settle(WidgetTester tester) async {
   await tester.pumpAndSettle();
   await tester.pump(const Duration(milliseconds: 500));
+}
+
+class _Guide extends BookGuideProvider {
+  _Guide(this._guide) : super(headersFor: (_) => const {});
+  final BookGuide? _guide;
+
+  @override
+  BookGuide? guideOf(MusicTrack? track) =>
+      track?.isAudiobook ?? false ? _guide : null;
 }
 
 class _Tracks extends LibraryService {

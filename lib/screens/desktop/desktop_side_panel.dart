@@ -3,8 +3,10 @@ import 'package:provider/provider.dart';
 
 import '../../l10n/l10n.dart';
 import '../../models/music_track.dart';
+import '../../providers/book_guide_provider.dart';
 import '../../providers/library_provider.dart';
 import '../../providers/player_provider.dart';
+import '../../widgets/book_guide_panel.dart';
 import '../../widgets/track_artwork.dart';
 import '../lyrics_sheet.dart';
 import '../now_playing_screen.dart';
@@ -24,10 +26,14 @@ class DesktopSidePanel extends StatelessWidget {
     final track =
         context.select<PlayerProvider, MusicTrack?>((player) => player.current);
     if (track == null) return const SizedBox.shrink();
-    // Books have no lyrics to look up.
-    final shown = panel == DesktopPanel.lyrics && track.isAudiobook
-        ? DesktopPanel.nowPlaying
-        : panel;
+    // Books have no lyrics to look up, and only some have a guide.
+    final missing = switch (panel) {
+      DesktopPanel.lyrics => track.isAudiobook,
+      DesktopPanel.guide =>
+        context.watch<BookGuideProvider>().guideOf(track) == null,
+      _ => false,
+    };
+    final shown = missing ? DesktopPanel.nowPlaying : panel;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -40,6 +46,7 @@ class DesktopSidePanel extends StatelessWidget {
                   DesktopPanel.nowPlaying => l10n.nowPlayingView,
                   DesktopPanel.queue => l10n.queue,
                   DesktopPanel.lyrics => l10n.lyrics,
+                  DesktopPanel.guide => l10n.guideOpen,
                 },
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -62,6 +69,7 @@ class DesktopSidePanel extends StatelessWidget {
             DesktopPanel.queue => const _Queue(),
             DesktopPanel.lyrics =>
               LyricsSheet(key: ValueKey(track.id), track: track),
+            DesktopPanel.guide => BookGuidePanel(key: ValueKey(track.id)),
           },
         ),
       ],

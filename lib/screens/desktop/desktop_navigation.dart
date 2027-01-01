@@ -37,7 +37,7 @@ class DesktopPage {
   int get hashCode => Object.hash(view, id);
 }
 
-enum DesktopPanel { nowPlaying, queue, lyrics }
+enum DesktopPanel { nowPlaying, queue, lyrics, guide }
 
 /// Page history, search text and panels of the desktop window. It outlives
 /// the window's layout, so shrinking and widening it returns to the same
