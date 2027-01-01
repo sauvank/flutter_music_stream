@@ -1,5 +1,10 @@
 # Historique
 
+## 2027-01-01 — Résumé et personnages des livres audio
+
+- Livre audio : un bouton ouvre le résumé de ce qui précède et les fiches des personnages, sur PC (barre de lecture) et téléphone (écran Lecture). Rien n’est montré au-delà de la position d’écoute ; les fiches évoluent avec le livre. Le contenu vient d’un fichier `.guide.json` placé à côté du livre sur le serveur, gardé ensuite hors ligne.
+- Premier guide préparé : Dune, livres premier et second (58 chapitres, 30 personnages), sans portraits pour l’instant. Pas encore essayé dans l’application installée.
+
 ## 2027-01-01 — Barre de lecture par chapitre (PC)
 
 - Livre audio : la barre du bas couvre le chapitre en cours, comme sur téléphone, et non plus tout le livre. Survoler un des temps affiche le numéro du chapitre et la position dans le livre. Sans chapitres connus, elle couvre encore le fichier entier.

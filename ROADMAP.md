@@ -56,6 +56,9 @@
 - [x] Réduire le délai de démarrage en streaming : débuts de morceaux préparés en mémoire.
 - [ ] Vérifier ce gain dans l’app Windows avec le vrai serveur, et le démarrage Android sur téléphone.
 - [ ] Livre audio M4B de 1 Go en streaming : plus de 3 min avant de démarrer (index de 11 Mo en fin de fichier, à environ 50 Ko/s). Garder cet index en mémoire, puis vérifier que la lecture reprend au signet.
+- [x] Livre audio : résumé et personnages jusqu’à la position d’écoute.
+- [ ] Guide de Dune 1 : portraits des personnages (Codex), puis essai dans l’app installée.
+- [ ] Guides : les produire pour d’autres livres, par API ou autre ; images de lieux, scènes ou objets envisagées.
 - [ ] Première synchro d’un appareil : son signet local plus récent remplace celui du compte sans demander.
 - [ ] Faire correspondre les pistes en streaming (`remote:`) à la même musique du téléphone pour la synchro.
 - [ ] Signaler les morceaux d’une playlist absents de l’appareil : une playlist synchronisée depuis un téléphone s’affiche « 0 morceau » sur PC.
