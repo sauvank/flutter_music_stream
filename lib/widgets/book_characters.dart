@@ -6,7 +6,10 @@ import '../models/book_guide.dart';
 import '../models/music_track.dart';
 import 'book_scene.dart';
 
-typedef _Known = ({GuideCharacter character, GuideCharacterState state});
+typedef KnownCharacter = ({
+  GuideCharacter character,
+  GuideCharacterState state
+});
 
 /// Photos of the characters met so far; each opens its card full screen.
 class BookCharactersGrid extends StatelessWidget {
@@ -56,7 +59,7 @@ class BookCharactersGrid extends StatelessWidget {
 Future<void> showBookCharacters(
   BuildContext context,
   MusicTrack track,
-  List<_Known> characters,
+  List<KnownCharacter> characters,
   int index,
 ) =>
     Navigator.of(context, rootNavigator: true).push(
@@ -74,7 +77,7 @@ class _Cards extends StatefulWidget {
     required this.index,
   });
   final MusicTrack track;
-  final List<_Known> characters;
+  final List<KnownCharacter> characters;
   final int index;
 
   @override
@@ -178,7 +181,7 @@ class _CardsState extends State<_Cards> {
 class _Card extends StatelessWidget {
   const _Card({required this.track, required this.known});
   final MusicTrack track;
-  final _Known known;
+  final KnownCharacter known;
 
   @override
   Widget build(BuildContext context) {
@@ -273,7 +276,7 @@ class _Caption extends StatelessWidget {
 /// The small portrait held by the guide itself, or an initial without one.
 class _Avatar extends StatelessWidget {
   const _Avatar({required this.known});
-  final _Known known;
+  final KnownCharacter known;
 
   @override
   Widget build(BuildContext context) {
