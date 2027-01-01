@@ -37,6 +37,7 @@ class _BookMapViewState extends State<BookMapView> {
             .firstOrNull ??
         widget.places.firstOrNull;
     final map = Center(
+      heightFactor: widget.full ? null : 1,
       child: AspectRatio(
         aspectRatio: widget.map.ratio,
         child: ClipRRect(
@@ -149,26 +150,28 @@ class _BookMapViewState extends State<BookMapView> {
                 border: Border.all(color: Colors.white, width: 2),
               ),
             ),
-            Text(
-              place.note.name,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              textAlign: left
-                  ? TextAlign.start
-                  : right
-                      ? TextAlign.end
-                      : TextAlign.center,
-              style: TextStyle(
-                fontSize: selected ? 12 : 11,
-                height: 1.1,
-                fontWeight: FontWeight.w800,
-                color: const Color(0xFF2B1608),
-                shadows: const [
-                  Shadow(color: Color(0xFFFFF1D6), blurRadius: 3),
-                  Shadow(color: Color(0xFFFFF1D6), blurRadius: 6),
-                ],
+            // Names would overlap on the small map.
+            if (selected || widget.full)
+              Text(
+                place.note.name,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                textAlign: left
+                    ? TextAlign.start
+                    : right
+                        ? TextAlign.end
+                        : TextAlign.center,
+                style: TextStyle(
+                  fontSize: selected ? 12 : 11,
+                  height: 1.1,
+                  fontWeight: FontWeight.w800,
+                  color: const Color(0xFF2B1608),
+                  shadows: const [
+                    Shadow(color: Color(0xFFFFF1D6), blurRadius: 3),
+                    Shadow(color: Color(0xFFFFF1D6), blurRadius: 6),
+                  ],
+                ),
               ),
-            ),
           ],
         ),
       ),

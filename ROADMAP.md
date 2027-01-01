@@ -58,6 +58,8 @@
 - [x] Livre audio M4B de 1 Go en streaming : index de 11 Mo en fin de fichier demandé une seule fois et gardé en mémoire (3 s depuis OVH).
 - [ ] Mesurer le démarrage de Dune dans l’app Windows et vérifier que la lecture reprend au signet.
 - [ ] Connexion Google sur PC : essai avec un vrai compte.
+- [x] Livres audio : reprise selon la pause, retour après minuterie, rappel, marque-pages, visages, lexique, carte, texte suivi.
+- [ ] Ces nouveautés : essai en écoute réelle sur PC et téléphone (positions de la carte de Dune approximatives).
 - [x] Livre audio : résumé et personnages jusqu’à la position d’écoute.
 - [x] Guide de Dune, livres premier et second : 29 portraits et 148 scènes (ComfyUI), en ligne.
 - [ ] Guide de Dune : remplacer les scènes ComfyUI restantes par celles de Codex (quota ChatGPT : environ 90 images par 5 h).

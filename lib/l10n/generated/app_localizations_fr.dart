@@ -2124,7 +2124,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String sleepReturnText(String place) {
-    return 'La minuterie a été lancée à : $place.';
+    return 'Minuterie lancée à : $place';
   }
 
   @override
@@ -2135,11 +2135,11 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String previouslyText(int days) {
-    return 'Dernière écoute il y a $days jours. Un rappel du chapitre précédent ?';
+    return 'Dernière écoute il y a $days jours';
   }
 
   @override
-  String get previouslyAction => 'Lire le rappel';
+  String get previouslyAction => 'Rappel';
 
   @override
   String get bookmarks => 'Marque-pages';

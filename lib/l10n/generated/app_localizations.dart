@@ -3389,7 +3389,7 @@ abstract class AppLocalizations {
   /// No description provided for @sleepReturnText.
   ///
   /// In fr, this message translates to:
-  /// **'La minuterie a été lancée à : {place}.'**
+  /// **'Minuterie lancée à : {place}'**
   String sleepReturnText(String place);
 
   /// No description provided for @sleepReturnAction.
@@ -3407,13 +3407,13 @@ abstract class AppLocalizations {
   /// No description provided for @previouslyText.
   ///
   /// In fr, this message translates to:
-  /// **'Dernière écoute il y a {days} jours. Un rappel du chapitre précédent ?'**
+  /// **'Dernière écoute il y a {days} jours'**
   String previouslyText(int days);
 
   /// No description provided for @previouslyAction.
   ///
   /// In fr, this message translates to:
-  /// **'Lire le rappel'**
+  /// **'Rappel'**
   String get previouslyAction;
 
   /// No description provided for @bookmarks.

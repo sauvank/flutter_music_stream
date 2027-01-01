@@ -1,5 +1,13 @@
 # Historique
 
+## 2027-01-01 — Livres audio : reprise, marque-pages, lexique, carte, texte
+
+- Reprise : plus la pause a été longue, plus le livre revient en arrière (3 s à 30 s), sans sortir du chapitre. Un endroit choisi pendant la pause est respecté.
+- « Endormi en route ? » : après une minuterie, un geste ramène à l’endroit où elle a été lancée, même le lendemain.
+- « Précédemment… » : après deux jours sans écoute, le rappel du chapitre précédent est proposé.
+- Marque-pages avec note et image de la scène, synchronisés entre appareils.
+- Guide : visages des personnages de la scène sous le lecteur, lexique, carte dont les lieux apparaissent à l’écoute, texte qui suit la voix (toucher une ligne y va). Rien n’est montré au-delà de l’écoute, sauf 45 s de texte d’avance.
+
 ## 2027-01-01 — Connexion Google sur PC
 
 - Synchro (PC) : « Se connecter avec Google » s’ouvre dans le navigateur, puis l’app est connectée. L’association par QR depuis le téléphone reste proposée.

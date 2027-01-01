@@ -10,7 +10,8 @@ import 'book_time.dart';
 import 'heard_so_far.dart';
 
 /// What helps to find the thread of an audiobook again: a way back to where
-/// the sleep timer was started, and after days away, the last chapter's recap.
+/// the sleep timer was started or, after days away, the last chapter's recap.
+/// One at a time, and small: the controls must stay in sight.
 class BookResumeCards extends StatelessWidget {
   const BookResumeCards({super.key, required this.track});
   final MusicTrack track;
@@ -34,7 +35,10 @@ class BookResumeCards extends StatelessWidget {
             onAction: player.returnFromSleep,
             onClose: player.dismissSleepReturn,
           ),
-        if (away != null && guide != null && guide.recaps.isNotEmpty)
+        if (slept == null &&
+            away != null &&
+            guide != null &&
+            guide.recaps.isNotEmpty)
           HeardSoFar(
             track: track,
             guide: guide,
@@ -106,43 +110,39 @@ class _ResumeCard extends StatelessWidget {
         color: colors.secondaryContainer,
         borderRadius: BorderRadius.circular(16),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 6, 4, 8),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(children: [
-                Icon(icon, size: 20, color: colors.onSecondaryContainer),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
+          padding: const EdgeInsets.fromLTRB(14, 6, 2, 6),
+          child: Row(children: [
+            Icon(icon, size: 20, color: colors.onSecondaryContainer),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
                     title,
                     style: theme.titleSmall?.copyWith(
                       color: colors.onSecondaryContainer,
                       fontWeight: FontWeight.w800,
                     ),
                   ),
-                ),
-                IconButton(
-                  tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
-                  iconSize: 18,
-                  visualDensity: VisualDensity.compact,
-                  color: colors.onSecondaryContainer,
-                  onPressed: onClose,
-                  icon: const Icon(Icons.close_rounded),
-                ),
-              ]),
-              Padding(
-                padding: const EdgeInsets.only(right: 10),
-                child: Text(
-                  text,
-                  style: theme.bodyMedium
-                      ?.copyWith(color: colors.onSecondaryContainer),
-                ),
+                  Text(
+                    text,
+                    style: theme.bodySmall
+                        ?.copyWith(color: colors.onSecondaryContainer),
+                  ),
+                ],
               ),
-              const SizedBox(height: 8),
-              FilledButton(onPressed: onAction, child: Text(action)),
-            ],
-          ),
+            ),
+            TextButton(onPressed: onAction, child: Text(action)),
+            IconButton(
+              tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
+              iconSize: 18,
+              visualDensity: VisualDensity.compact,
+              color: colors.onSecondaryContainer,
+              onPressed: onClose,
+              icon: const Icon(Icons.close_rounded),
+            ),
+          ]),
         ),
       ),
     );

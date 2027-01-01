@@ -2079,7 +2079,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String sleepReturnText(String place) {
-    return 'The sleep timer was started at: $place.';
+    return 'Timer started at: $place';
   }
 
   @override
@@ -2090,11 +2090,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String previouslyText(int days) {
-    return 'Last heard $days days ago. A reminder of the previous chapter?';
+    return 'Last heard $days days ago';
   }
 
   @override
-  String get previouslyAction => 'Read the reminder';
+  String get previouslyAction => 'Recap';
 
   @override
   String get bookmarks => 'Bookmarks';
