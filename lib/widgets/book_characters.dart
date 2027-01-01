@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
 
 import '../l10n/l10n.dart';
 import '../models/book_guide.dart';
 import '../models/music_track.dart';
+import '../providers/book_guide_provider.dart';
 import 'book_scene.dart';
+import 'heard_so_far.dart';
 
 typedef KnownCharacter = ({
   GuideCharacter character,
@@ -52,6 +55,64 @@ class BookCharactersGrid extends StatelessWidget {
           );
         },
       );
+}
+
+/// Faces of the characters of the scene being told; each opens its card.
+class BookSceneFaces extends StatelessWidget {
+  const BookSceneFaces({super.key, required this.track});
+  final MusicTrack track;
+
+  @override
+  Widget build(BuildContext context) {
+    final guide = context.watch<BookGuideProvider>().guideOf(track);
+    if (guide == null) return const SizedBox.shrink();
+    return HeardSoFar(
+      track: track,
+      guide: guide,
+      builder: (view) {
+        final present = view.present;
+        if (present.isEmpty) return const SizedBox.shrink();
+        return Padding(
+          padding: const EdgeInsets.only(top: 14),
+          child: Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final (index, known) in present.indexed)
+                InkWell(
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: () =>
+                      showBookCharacters(context, track, present, index),
+                  child: SizedBox(
+                    width: 72,
+                    child: Column(children: [
+                      ClipOval(
+                        child: SizedBox.square(
+                          dimension: 48,
+                          child: _Avatar(known: known, initialSize: 22),
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        known.state.name,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context)
+                            .textTheme
+                            .labelSmall
+                            ?.copyWith(height: 1.15),
+                      ),
+                    ]),
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
+    );
+  }
 }
 
 /// Cards of [characters] to swipe through, opened on [index]. Holds only what
@@ -275,8 +336,9 @@ class _Caption extends StatelessWidget {
 
 /// The small portrait held by the guide itself, or an initial without one.
 class _Avatar extends StatelessWidget {
-  const _Avatar({required this.known});
+  const _Avatar({required this.known, this.initialSize = 56});
   final KnownCharacter known;
+  final double initialSize;
 
   @override
   Widget build(BuildContext context) {
@@ -289,7 +351,7 @@ class _Avatar extends StatelessWidget {
         child: Text(
           name.isEmpty ? '?' : name.characters.first.toUpperCase(),
           style: TextStyle(
-            fontSize: 56,
+            fontSize: initialSize,
             fontWeight: FontWeight.w800,
             color: colors.onSecondaryContainer,
           ),

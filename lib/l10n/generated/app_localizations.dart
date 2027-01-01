@@ -3379,6 +3379,132 @@ abstract class AppLocalizations {
   /// In fr, this message translates to:
   /// **'Rien à raconter pour l’instant : continuez l’écoute.'**
   String get guideTooEarly;
+
+  /// No description provided for @sleepReturnTitle.
+  ///
+  /// In fr, this message translates to:
+  /// **'Endormi en route ?'**
+  String get sleepReturnTitle;
+
+  /// No description provided for @sleepReturnText.
+  ///
+  /// In fr, this message translates to:
+  /// **'La minuterie a été lancée à : {place}.'**
+  String sleepReturnText(String place);
+
+  /// No description provided for @sleepReturnAction.
+  ///
+  /// In fr, this message translates to:
+  /// **'Y revenir'**
+  String get sleepReturnAction;
+
+  /// No description provided for @previouslyTitle.
+  ///
+  /// In fr, this message translates to:
+  /// **'Précédemment…'**
+  String get previouslyTitle;
+
+  /// No description provided for @previouslyText.
+  ///
+  /// In fr, this message translates to:
+  /// **'Dernière écoute il y a {days} jours. Un rappel du chapitre précédent ?'**
+  String previouslyText(int days);
+
+  /// No description provided for @previouslyAction.
+  ///
+  /// In fr, this message translates to:
+  /// **'Lire le rappel'**
+  String get previouslyAction;
+
+  /// No description provided for @bookmarks.
+  ///
+  /// In fr, this message translates to:
+  /// **'Marque-pages'**
+  String get bookmarks;
+
+  /// No description provided for @bookmarkAdd.
+  ///
+  /// In fr, this message translates to:
+  /// **'Marquer cet instant'**
+  String get bookmarkAdd;
+
+  /// No description provided for @bookmarksEmpty.
+  ///
+  /// In fr, this message translates to:
+  /// **'Aucun marque-page dans ce livre.'**
+  String get bookmarksEmpty;
+
+  /// No description provided for @bookmarkNote.
+  ///
+  /// In fr, this message translates to:
+  /// **'Note'**
+  String get bookmarkNote;
+
+  /// No description provided for @bookmarkNoteHint.
+  ///
+  /// In fr, this message translates to:
+  /// **'Facultative'**
+  String get bookmarkNoteHint;
+
+  /// No description provided for @bookmarkEditNote.
+  ///
+  /// In fr, this message translates to:
+  /// **'Modifier la note'**
+  String get bookmarkEditNote;
+
+  /// No description provided for @bookmarkDelete.
+  ///
+  /// In fr, this message translates to:
+  /// **'Supprimer'**
+  String get bookmarkDelete;
+
+  /// No description provided for @guideWords.
+  ///
+  /// In fr, this message translates to:
+  /// **'Lexique'**
+  String get guideWords;
+
+  /// No description provided for @guideWordsSearch.
+  ///
+  /// In fr, this message translates to:
+  /// **'Chercher un mot'**
+  String get guideWordsSearch;
+
+  /// No description provided for @guideMap.
+  ///
+  /// In fr, this message translates to:
+  /// **'Carte'**
+  String get guideMap;
+
+  /// No description provided for @guideMapFull.
+  ///
+  /// In fr, this message translates to:
+  /// **'Plein écran'**
+  String get guideMapFull;
+
+  /// No description provided for @guideText.
+  ///
+  /// In fr, this message translates to:
+  /// **'Texte'**
+  String get guideText;
+
+  /// No description provided for @guideTextFollow.
+  ///
+  /// In fr, this message translates to:
+  /// **'Suivre la voix'**
+  String get guideTextFollow;
+
+  /// No description provided for @guideTextFailed.
+  ///
+  /// In fr, this message translates to:
+  /// **'Le texte n’a pas pu être chargé.'**
+  String get guideTextFailed;
+
+  /// No description provided for @guideTextRetry.
+  ///
+  /// In fr, this message translates to:
+  /// **'Réessayer'**
+  String get guideTextRetry;
 }
 
 class _AppLocalizationsDelegate

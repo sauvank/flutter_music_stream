@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:math';
 
+import '../../models/book_bookmark.dart';
 import '../../models/music_playlist.dart';
 import '../../models/server_profile.dart';
 
@@ -242,6 +243,7 @@ class SyncPayload {
     this.deletedPlaylists = const {},
     this.servers = const {},
     this.deletedServers = const {},
+    this.bookmarks = const {},
     this.history = const [],
   });
 
@@ -254,6 +256,9 @@ class SyncPayload {
   /// Servers by [SyncServer.key]; deletions by the same key.
   final Map<String, SyncServer> servers;
   final Map<String, DateTime> deletedServers;
+
+  /// By id, deletions included.
+  final Map<String, BookBookmark> bookmarks;
   final List<SyncHistoryEntry> history;
 
   Map<String, Object?> toJson() => {
@@ -270,6 +275,8 @@ class SyncPayload {
           for (final entry in deletedServers.entries)
             entry.key: entry.value.toIso8601String(),
         },
+        if (bookmarks.isNotEmpty)
+          'bookmarks': [for (final item in bookmarks.values) item.toJson()],
         'history': [for (final entry in history) entry.toJson()],
       };
 
@@ -300,6 +307,14 @@ class SyncPayload {
           for (final entry
               in ((json['deletedServers'] as Map?) ?? const {}).entries)
             entry.key as String: DateTime.parse(entry.value as String),
+        },
+        bookmarks: {
+          for (final item in (json['bookmarks'] as List?) ?? const [])
+            ...() {
+              final bookmark =
+                  BookBookmark.fromJson((item as Map).cast<String, Object?>());
+              return {bookmark.id: bookmark};
+            }(),
         },
         history: [
           for (final item in (json['history'] as List?) ?? const [])
@@ -379,6 +394,7 @@ class SyncPayload {
       deletedPlaylists: deleted,
       servers: servers,
       deletedServers: deletedServers,
+      bookmarks: BookBookmark.merge(a.bookmarks, b.bookmarks),
       history: _mergeHistory(a.history, b.history),
     );
   }
@@ -389,6 +405,7 @@ class SyncPayload {
         deletedPlaylists: deletedPlaylists,
         servers: servers,
         deletedServers: deletedServers,
+        bookmarks: bookmarks,
         history: value,
       );
 

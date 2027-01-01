@@ -9,6 +9,7 @@ import '../../models/music_track.dart';
 import '../../providers/book_guide_provider.dart';
 import '../../providers/library_provider.dart';
 import '../../providers/player_provider.dart';
+import '../../widgets/book_bookmarks.dart';
 import '../../widgets/track_artwork.dart';
 import '../now_playing_screen.dart';
 import 'desktop_navigation.dart';
@@ -341,7 +342,18 @@ class _Tools extends StatelessWidget {
         );
     return Row(mainAxisAlignment: MainAxisAlignment.end, children: [
       if (!compact) ...[
-        if (track != null && track.isAudiobook) _SpeedMenu(player: player),
+        if (track != null && track.isAudiobook) ...[
+          _SpeedMenu(player: player),
+          IconButton(
+            tooltip: l10n.bookmarks,
+            iconSize: 19,
+            constraints: const BoxConstraints.tightFor(width: 34, height: 36),
+            padding: EdgeInsets.zero,
+            color: colors.muted,
+            onPressed: () => showBookBookmarksSheet(context, track),
+            icon: const Icon(Icons.bookmarks_outlined),
+          ),
+        ],
         IconButton(
           tooltip: l10n.sleepTimer,
           iconSize: 19,

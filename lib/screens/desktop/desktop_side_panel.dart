@@ -6,7 +6,9 @@ import '../../models/music_track.dart';
 import '../../providers/book_guide_provider.dart';
 import '../../providers/library_provider.dart';
 import '../../providers/player_provider.dart';
+import '../../widgets/book_characters.dart';
 import '../../widgets/book_guide_panel.dart';
+import '../../widgets/book_resume.dart';
 import '../../widgets/book_scene.dart';
 import '../../widgets/track_artwork.dart';
 import '../lyrics_sheet.dart';
@@ -137,6 +139,10 @@ class _NowPlaying extends StatelessWidget {
             style: TextStyle(fontSize: 13, color: colors.muted),
             onTap: page == null ? null : () => navigator.go(page),
           ),
+        ],
+        if (track.isAudiobook) ...[
+          BookResumeCards(track: track),
+          BookSceneFaces(track: track),
         ],
         if (track.chapters.isNotEmpty) ...[
           const SizedBox(height: 24),

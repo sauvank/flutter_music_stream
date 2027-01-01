@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 
 import '../models/book_guide.dart';
+import '../models/book_text.dart';
 import '../models/music_track.dart';
 import '../services/book_guide_service.dart';
 
@@ -26,6 +28,7 @@ class BookGuideProvider extends ChangeNotifier {
 
   /// Last pictures shown, oldest first.
   final Map<Uri, Future<Uint8List>> _scenes = {};
+  final Map<Uri, Future<BookText>> _texts = {};
   bool _disposed = false;
 
   /// The guide of [track] once found; null meanwhile, or without one.
@@ -47,6 +50,26 @@ class BookGuideProvider extends ChangeNotifier {
     if (known != null) return _scenes[address] = known;
     if (_scenes.length >= 24) _scenes.remove(_scenes.keys.first);
     return _scenes[address] = _scene(address);
+  }
+
+  /// The words of [track], from the [file] its guide names.
+  Future<BookText> text(MusicTrack track, String file) {
+    final guide = BookGuideService.addressOf(track);
+    final address =
+        guide == null ? null : BookGuideService.textAddress(guide, file);
+    if (address == null) return Future.error(ArgumentError.value(file));
+    return _texts[address] ??= _text(address);
+  }
+
+  Future<BookText> _text(Uri address) async {
+    try {
+      await prepare?.call();
+      final bytes = await _service.scene(address, headers: headersFor(address));
+      return await compute(BookText.parse, utf8.decode(bytes));
+    } catch (_) {
+      unawaited(_texts.remove(address));
+      rethrow;
+    }
   }
 
   Future<Uint8List> _scene(Uri address) async {

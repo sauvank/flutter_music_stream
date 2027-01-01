@@ -2073,4 +2073,71 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get guideTooEarly => 'Nothing to tell yet: keep listening.';
+
+  @override
+  String get sleepReturnTitle => 'Fell asleep?';
+
+  @override
+  String sleepReturnText(String place) {
+    return 'The sleep timer was started at: $place.';
+  }
+
+  @override
+  String get sleepReturnAction => 'Go back there';
+
+  @override
+  String get previouslyTitle => 'Previously…';
+
+  @override
+  String previouslyText(int days) {
+    return 'Last heard $days days ago. A reminder of the previous chapter?';
+  }
+
+  @override
+  String get previouslyAction => 'Read the reminder';
+
+  @override
+  String get bookmarks => 'Bookmarks';
+
+  @override
+  String get bookmarkAdd => 'Bookmark this moment';
+
+  @override
+  String get bookmarksEmpty => 'No bookmarks in this book yet.';
+
+  @override
+  String get bookmarkNote => 'Note';
+
+  @override
+  String get bookmarkNoteHint => 'Optional';
+
+  @override
+  String get bookmarkEditNote => 'Edit the note';
+
+  @override
+  String get bookmarkDelete => 'Delete';
+
+  @override
+  String get guideWords => 'Glossary';
+
+  @override
+  String get guideWordsSearch => 'Find a word';
+
+  @override
+  String get guideMap => 'Map';
+
+  @override
+  String get guideMapFull => 'Full screen';
+
+  @override
+  String get guideText => 'Text';
+
+  @override
+  String get guideTextFollow => 'Follow the voice';
+
+  @override
+  String get guideTextFailed => 'The text could not be loaded.';
+
+  @override
+  String get guideTextRetry => 'Try again';
 }

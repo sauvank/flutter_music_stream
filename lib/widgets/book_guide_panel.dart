@@ -7,7 +7,9 @@ import '../models/music_track.dart';
 import '../providers/book_guide_provider.dart';
 import '../providers/player_provider.dart';
 import 'book_characters.dart';
+import 'book_map.dart';
 import 'book_scene.dart';
+import 'book_text_view.dart';
 import 'heard_so_far.dart';
 
 Future<void> showBookGuideSheet(BuildContext context) =>
@@ -30,7 +32,7 @@ class BookGuidePanel extends StatefulWidget {
   State<BookGuidePanel> createState() => _BookGuidePanelState();
 }
 
-enum _Tab { story, characters, scenes }
+enum _Tab { story, characters, scenes, words, map, text }
 
 class _BookGuidePanelState extends State<BookGuidePanel> {
   _Tab _tab = _Tab.story;
@@ -42,54 +44,68 @@ class _BookGuidePanelState extends State<BookGuidePanel> {
         context.select<PlayerProvider, MusicTrack?>((player) => player.current);
     final guide = context.watch<BookGuideProvider>().guideOf(track);
     if (track == null || guide == null) return const SizedBox.shrink();
-    final tab = _tab == _Tab.scenes && guide.scenes.isEmpty ? _Tab.story : _tab;
+    final tabs = {
+      _Tab.story: l10n.guideStory,
+      _Tab.characters: l10n.guideCharacters,
+      if (guide.scenes.isNotEmpty) _Tab.scenes: l10n.guideScenes,
+      if (guide.words.isNotEmpty) _Tab.words: l10n.guideWords,
+      if (guide.map != null) _Tab.map: l10n.guideMap,
+      if (guide.text != null) _Tab.text: l10n.guideText,
+    };
+    final tab = tabs.containsKey(_tab) ? _tab : _Tab.story;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-          child: SegmentedButton<_Tab>(
-            showSelectedIcon: false,
-            style: SegmentedButton.styleFrom(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-            ),
-            segments: [
-              ButtonSegment(
-                  value: _Tab.story, label: _TabLabel(l10n.guideStory)),
-              ButtonSegment(
-                  value: _Tab.characters,
-                  label: _TabLabel(l10n.guideCharacters)),
-              if (guide.scenes.isNotEmpty)
-                ButtonSegment(
-                    value: _Tab.scenes, label: _TabLabel(l10n.guideScenes)),
+          child: Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final MapEntry(:key, :value) in tabs.entries)
+                ChoiceChip(
+                  showCheckmark: false,
+                  visualDensity: VisualDensity.compact,
+                  label: Text(value),
+                  selected: key == tab,
+                  onSelected: (_) => setState(() => _tab = key),
+                ),
             ],
-            selected: {tab},
-            onSelectionChanged: (value) => setState(() => _tab = value.single),
           ),
         ),
         Expanded(
-          child: HeardSoFar(
-            track: track,
-            guide: guide,
-            builder: (view) {
-              final empty = switch (tab) {
-                _Tab.story => view.recaps.isEmpty,
-                _Tab.characters => view.characters.isEmpty,
-                _Tab.scenes => view.scenes.isEmpty,
-              };
-              if (empty) {
-                return Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Text(l10n.guideTooEarly, textAlign: TextAlign.center),
-                );
-              }
-              return switch (tab) {
-                _Tab.story => _Story(view: view),
-                _Tab.characters => BookCharactersGrid(track: track, view: view),
-                _Tab.scenes => _Scenes(track: track, view: view),
-              };
-            },
-          ),
+          child: tab == _Tab.text
+              ? BookTextView(track: track, file: guide.text!)
+              : HeardSoFar(
+                  track: track,
+                  guide: guide,
+                  builder: (view) {
+                    final empty = switch (tab) {
+                      _Tab.story => view.recaps.isEmpty,
+                      _Tab.characters => view.characters.isEmpty,
+                      _Tab.scenes => view.scenes.isEmpty,
+                      _Tab.words => view.words.isEmpty,
+                      _Tab.map || _Tab.text => false,
+                    };
+                    if (empty) {
+                      return Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Text(l10n.guideTooEarly,
+                            textAlign: TextAlign.center),
+                      );
+                    }
+                    return switch (tab) {
+                      _Tab.story => _Story(view: view),
+                      _Tab.characters =>
+                        BookCharactersGrid(track: track, view: view),
+                      _Tab.scenes => _Scenes(track: track, view: view),
+                      _Tab.words => _Words(view: view),
+                      _Tab.map => BookMapView(
+                          track: track, map: guide.map!, places: view.places),
+                      _Tab.text => const SizedBox.shrink(),
+                    };
+                  },
+                ),
         ),
       ],
     );
@@ -134,16 +150,42 @@ class _Story extends StatelessWidget {
   }
 }
 
-/// Stays on one line in the narrow desktop panel.
-class _TabLabel extends StatelessWidget {
-  const _TabLabel(this.text);
-  final String text;
+/// The words of the book's world met so far, with a field to find one.
+class _Words extends StatefulWidget {
+  const _Words({required this.view});
+  final BookGuideView view;
 
   @override
-  Widget build(BuildContext context) => FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Text(text, maxLines: 1, softWrap: false),
-      );
+  State<_Words> createState() => _WordsState();
+}
+
+class _WordsState extends State<_Words> {
+  String _query = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final query = _query.trim().toLowerCase();
+    final words = [
+      for (final word in widget.view.words)
+        if (word.note.name.toLowerCase().contains(query)) word,
+    ];
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+      children: [
+        TextField(
+          onChanged: (value) => setState(() => _query = value),
+          decoration: InputDecoration(
+            isDense: true,
+            prefixIcon: const Icon(Icons.search_rounded),
+            hintText: context.l10n.guideWordsSearch,
+          ),
+        ),
+        const SizedBox(height: 16),
+        for (final word in words)
+          _Section(title: word.note.name, text: word.state.text),
+      ],
+    );
+  }
 }
 
 class _Scenes extends StatelessWidget {

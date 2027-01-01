@@ -5,6 +5,7 @@ import 'package:just_audio/just_audio.dart';
 import 'package:music_reader_app/models/music_track.dart';
 import 'package:music_reader_app/providers/player_provider.dart';
 import 'package:music_reader_app/services/audio_codec_support.dart';
+import 'package:music_reader_app/services/listening_log.dart';
 
 import 'support/fake_audio_player.dart';
 
@@ -248,8 +249,7 @@ void main() {
     player.dispose();
   });
 
-  test('a restored queue resumes its saved track, not the first one',
-      () async {
+  test('a restored queue resumes its saved track, not the first one', () async {
     final audioPlayer = FakeAudioPlayer()..loadsFromStart = true;
     final player = PlayerProvider(
       audioPlayer: audioPlayer,
@@ -409,6 +409,104 @@ void main() {
     expect(positions, const [Duration(seconds: 1), Duration(seconds: 2)]);
     expect(notifications, 0);
     player.dispose();
+  });
+
+  group('resuming a book', () {
+    const chapters = [
+      TrackChapter(startMs: 0, title: '1'),
+      TrackChapter(startMs: 600000, title: '2'),
+    ];
+    MusicTrack book(Duration position) => MusicTrack(
+          id: 'b',
+          title: 'b',
+          uri: 'file:///b.m4b',
+          addedAt: DateTime.utc(2026),
+          lastPositionMs: position.inMilliseconds,
+          durationMs: const Duration(hours: 1).inMilliseconds,
+          chapters: chapters,
+        );
+
+    Future<(PlayerProvider, FakeAudioPlayer)> opened(
+        Duration position, Duration away) async {
+      final audio = FakeAudioPlayer();
+      final log = ListeningLog()..heard('b', DateTime.now().subtract(away));
+      final player = PlayerProvider(
+          audioPlayer: audio, fadeDuration: Duration.zero, log: log);
+      addTearDown(player.dispose);
+      final track = book(position);
+      await player.restoreQueue([track], 'b');
+      return (player, audio);
+    }
+
+    test('repeats more after a longer break, within the chapter', () async {
+      for (final (away, position, expected) in const [
+        (Duration(minutes: 1), 900, 900),
+        (Duration(hours: 1), 900, 890),
+        (Duration(days: 1), 900, 880),
+        (Duration(days: 9), 900, 870),
+        (Duration(days: 9), 610, 600),
+      ]) {
+        final (player, audio) = await opened(Duration(seconds: position), away);
+        await player.toggle();
+        expect(audio.currentPosition.inSeconds, expected, reason: '$away');
+      }
+    });
+
+    test('plays exactly from a place chosen while paused', () async {
+      final (player, audio) =
+          await opened(const Duration(seconds: 900), const Duration(days: 9));
+      await player.seek(const Duration(seconds: 700));
+      await player.toggle();
+      expect(audio.currentPosition.inSeconds, 700);
+      await player.toggle();
+      await player.toggle();
+      expect(audio.currentPosition.inSeconds, 697);
+    });
+
+    test('offers a reminder after days away, until dismissed', () async {
+      final (player, _) =
+          await opened(const Duration(seconds: 900), const Duration(days: 9));
+      expect(player.comeback?.inDays, 9);
+      await player.toggle();
+      expect(player.comeback?.inDays, 9);
+      player.dismissComeback();
+      expect(player.comeback, isNull);
+
+      final (recent, _) =
+          await opened(const Duration(seconds: 900), const Duration(hours: 9));
+      expect(recent.comeback, isNull);
+    });
+
+    test('goes back to where the sleep timer was started', () async {
+      final (player, audio) =
+          await opened(const Duration(seconds: 300), Duration.zero);
+      await player.toggle();
+      player.setSleepAtChapterEnd();
+      expect(player.sleepReturn, isNull);
+
+      audio.emitPosition(const Duration(seconds: 601));
+      await Future<void>.delayed(Duration.zero);
+      expect(audio.playing, isFalse);
+      expect(player.sleepReturn?.position.inSeconds, 300);
+
+      await player.returnFromSleep();
+      expect(audio.playing, isTrue);
+      expect(audio.currentPosition.inSeconds, 300);
+      expect(player.sleepReturn, isNull);
+    });
+
+    test('a sleep timer turned off leaves nothing to go back to', () async {
+      final (player, audio) =
+          await opened(const Duration(seconds: 300), Duration.zero);
+      await player.toggle();
+      player
+        ..setSleepAtChapterEnd()
+        ..setSleepTimer(null);
+      audio.emitPosition(const Duration(seconds: 601));
+      await Future<void>.delayed(Duration.zero);
+      expect(audio.playing, isTrue);
+      expect(player.sleepReturn, isNull);
+    });
   });
 
   test('the sleep timer pauses only when a track ends on its own', () async {

@@ -5,6 +5,7 @@ import 'package:music_reader_app/l10n/l10n.dart';
 import 'package:music_reader_app/models/music_playlist.dart';
 import 'package:music_reader_app/models/music_track.dart';
 import 'package:music_reader_app/providers/book_guide_provider.dart';
+import 'package:music_reader_app/providers/bookmark_provider.dart';
 import 'package:music_reader_app/providers/download_queue_provider.dart';
 import 'package:music_reader_app/providers/library_provider.dart';
 import 'package:music_reader_app/providers/player_provider.dart';
@@ -65,6 +66,7 @@ class DesktopHarness {
         ChangeNotifierProvider<LibraryProvider>.value(value: library),
         ChangeNotifierProvider<PlayerProvider>.value(value: player),
         ChangeNotifierProvider<BookGuideProvider>.value(value: _guide),
+        ChangeNotifierProvider(create: (_) => BookmarkProvider()),
         ChangeNotifierProvider<DownloadQueueProvider>.value(value: _downloads),
         ChangeNotifierProvider<ServerProvider>.value(value: _servers),
         ChangeNotifierProvider(create: (_) => ServerLibrary(library, _servers)),

@@ -5,6 +5,7 @@ import 'dart:isolate';
 import 'package:flutter/foundation.dart';
 
 import '../models/music_track.dart';
+import 'bookmark_provider.dart';
 import '../services/sync/sync_account.dart';
 import '../services/sync/sync_crypto.dart';
 import '../services/sync/sync_payload.dart';
@@ -40,9 +41,11 @@ class SyncProvider extends ChangeNotifier {
     this._account,
     this._library, {
     ServerProvider? servers,
+    BookmarkProvider? bookmarks,
     SyncCrypto? crypto,
     int iterations = SyncKdf.defaultIterations,
   })  : _servers = servers,
+        _bookmarks = bookmarks,
         _crypto = crypto ?? SyncCrypto(),
         _iterations = iterations;
 
@@ -51,6 +54,7 @@ class SyncProvider extends ChangeNotifier {
   final SyncAccount _account;
   final LibraryProvider _library;
   final ServerProvider? _servers;
+  final BookmarkProvider? _bookmarks;
   final SyncCrypto _crypto;
   final int _iterations;
   StreamSubscription<SyncUser?>? _accountChanges;
@@ -236,7 +240,8 @@ class SyncProvider extends ChangeNotifier {
   }
 
   Future<SyncPayload> _localPayload() async {
-    final local = _library.syncSnapshot();
+    final local = SyncPayload.merge(_library.syncSnapshot(),
+        SyncPayload(bookmarks: _bookmarks?.snapshot ?? const {}));
     final servers = _servers;
     return servers == null
         ? local
@@ -292,6 +297,7 @@ class SyncProvider extends ChangeNotifier {
     _autoStarted = true;
     _library.addListener(_scheduleAuto);
     _servers?.addListener(_scheduleAuto);
+    _bookmarks?.addListener(_scheduleAuto);
     _scheduleAuto();
   }
 
@@ -306,10 +312,7 @@ class SyncProvider extends ChangeNotifier {
   /// What sync would send, including encrypted server credentials, used to
   /// detect edits after each burst without touching the network while idle.
   Future<String> _signature() async {
-    var payload = _library.syncSnapshot();
-    if (_servers != null) {
-      payload = SyncPayload.merge(payload, await _servers.syncSnapshot());
-    }
+    final payload = await _localPayload();
     return jsonEncode({
       'payload': payload.toJson(),
       // A newly imported file has no favorite or listening state yet, but
@@ -446,6 +449,7 @@ class SyncProvider extends ChangeNotifier {
       merged = SyncPayload.merge(merged, await _localPayload());
       await _library.applySync(merged);
       await _servers?.applySync(merged);
+      await _bookmarks?.applySync(merged.bookmarks);
       settings = current.copyWith(
         kdf: kdf,
         lastSyncAt: DateTime.now().toUtc(),

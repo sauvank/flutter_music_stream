@@ -9,6 +9,9 @@ class BookGuide {
     this.recaps = const [],
     this.characters = const [],
     this.scenes = const [],
+    this.words = const [],
+    this.map,
+    this.text,
   });
 
   /// Reads the file prepared for a book; entries are put in listening order.
@@ -26,6 +29,13 @@ class BookGuide {
       characters: read('characters', GuideCharacter.fromJson),
       scenes: read('scenes', GuideScene.fromJson)
         ..sort((a, b) => a.fromMs.compareTo(b.fromMs)),
+      words: read('words', GuideNote.fromJson),
+      map: switch (json['map']) {
+        final Map<Object?, Object?> map =>
+          GuideMap.fromJson(map.cast<String, Object?>()),
+        _ => null,
+      },
+      text: json['text'] as String?,
     );
   }
 
@@ -41,6 +51,13 @@ class BookGuide {
 
   /// Pictures of the story, each one shown from its moment on.
   final List<GuideScene> scenes;
+
+  /// Words of the book's own world.
+  final List<GuideNote> words;
+  final GuideMap? map;
+
+  /// File of the words read aloud, in the same folder as the pictures.
+  final String? text;
 
   /// Everything known at [positionMs], and nothing that comes later.
   BookGuideView at(int positionMs) {
@@ -61,8 +78,23 @@ class BookGuide {
         for (final scene in scenes.reversed)
           if (scene.fromMs <= positionMs) scene,
       ],
+      words: _known(words, positionMs)
+        ..sort((a, b) =>
+            a.note.name.toLowerCase().compareTo(b.note.name.toLowerCase())),
+      places: _known(map?.places ?? const <GuidePlace>[], positionMs)
+        ..sort((a, b) =>
+            b.note.states.first.fromMs.compareTo(a.note.states.first.fromMs)),
     );
   }
+
+  static List<({T note, GuideRecap state})> _known<T extends GuideNote>(
+    List<T> notes,
+    int positionMs,
+  ) =>
+      [
+        for (final note in notes)
+          if (note.at(positionMs) case final state?) (note: note, state: state),
+      ];
 
   /// Changes only when [at] would, to rebuild no more than needed.
   int revisionAt(int positionMs) {
@@ -73,7 +105,11 @@ class BookGuide {
             .expand((character) => character.states)
             .where((state) => past(state.fromMs))
             .length +
-        scenes.where((scene) => past(scene.fromMs)).length;
+        scenes.where((scene) => past(scene.fromMs)).length +
+        [...words, ...?map?.places]
+            .expand((note) => note.states)
+            .where((state) => past(state.fromMs))
+            .length;
   }
 }
 
@@ -84,6 +120,8 @@ class BookGuideView {
     required this.recaps,
     required this.characters,
     this.scenes = const [],
+    this.words = const [],
+    this.places = const [],
   });
   final GuideRecap? story;
 
@@ -97,8 +135,83 @@ class BookGuideView {
   /// Most recent first.
   final List<GuideScene> scenes;
 
+  /// In alphabetical order.
+  final List<({GuideNote note, GuideRecap state})> words;
+
+  /// Last discovered first.
+  final List<({GuidePlace note, GuideRecap state})> places;
+
   bool get isEmpty =>
       story == null && recaps.isEmpty && characters.isEmpty && scenes.isEmpty;
+
+  /// Characters of the latest scene, in the order of the guide.
+  List<({GuideCharacter character, GuideCharacterState state})> get present => [
+        for (final id in scenes.firstOrNull?.who ?? const <String>[])
+          ...characters.where((known) => known.character.id == id),
+      ];
+}
+
+/// Something explained as the book goes on: each text replaces the last.
+class GuideNote {
+  const GuideNote({required this.name, required this.states});
+
+  factory GuideNote.fromJson(Map<String, Object?> json) => GuideNote(
+        name: json['name']! as String,
+        states: _states(json),
+      );
+
+  static List<GuideRecap> _states(Map<String, Object?> json) => [
+        for (final item in json['states']! as List<Object?>)
+          GuideRecap.fromJson((item! as Map).cast<String, Object?>()),
+      ]..sort((a, b) => a.fromMs.compareTo(b.fromMs));
+
+  final String name;
+  final List<GuideRecap> states;
+
+  /// Null until the book has spoken of it.
+  GuideRecap? at(int positionMs) =>
+      states.where((state) => state.fromMs <= positionMs).lastOrNull;
+}
+
+/// A place, where [GuideMap.image] shows it: from 0 to 1 across and down.
+class GuidePlace extends GuideNote {
+  const GuidePlace({
+    required super.name,
+    required super.states,
+    required this.x,
+    required this.y,
+  });
+
+  factory GuidePlace.fromJson(Map<String, Object?> json) => GuidePlace(
+        name: json['name']! as String,
+        states: GuideNote._states(json),
+        x: (json['x']! as num).toDouble().clamp(0, 1),
+        y: (json['y']! as num).toDouble().clamp(0, 1),
+      );
+
+  final double x;
+  final double y;
+}
+
+/// A map without any name on it: places appear as the book reaches them.
+class GuideMap {
+  const GuideMap(
+      {required this.image, required this.ratio, this.places = const []});
+
+  factory GuideMap.fromJson(Map<String, Object?> json) => GuideMap(
+        image: json['image']! as String,
+        ratio: (json['ratio'] as num? ?? 1).toDouble(),
+        places: [
+          for (final item in json['places'] as List<Object?>? ?? const [])
+            GuidePlace.fromJson((item! as Map).cast<String, Object?>()),
+        ],
+      );
+
+  final String image;
+
+  /// Width over height of [image].
+  final double ratio;
+  final List<GuidePlace> places;
 }
 
 class GuideRecap {
@@ -116,17 +229,25 @@ class GuideRecap {
 }
 
 class GuideScene {
-  const GuideScene({required this.fromMs, required this.image});
+  const GuideScene({
+    required this.fromMs,
+    required this.image,
+    this.who = const [],
+  });
 
   factory GuideScene.fromJson(Map<String, Object?> json) => GuideScene(
         fromMs: (json['fromMs']! as num).toInt(),
         image: json['image']! as String,
+        who: [...(json['who'] as List<Object?>? ?? const []).cast<String>()],
       );
 
   final int fromMs;
 
   /// File name in the `Book.scenes` folder beside the guide.
   final String image;
+
+  /// Ids of the characters in it.
+  final List<String> who;
 }
 
 class GuideCharacter {

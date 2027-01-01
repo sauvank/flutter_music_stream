@@ -12,6 +12,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'providers/appearance_provider.dart';
 import 'providers/book_guide_provider.dart';
+import 'providers/bookmark_provider.dart';
 import 'services/sync/desktop_firebase_options.dart';
 import 'providers/library_provider.dart';
 import 'providers/download_queue_provider.dart';
@@ -30,6 +31,7 @@ import 'services/playback_settings_service.dart';
 import 'services/remote_server_service.dart';
 import 'services/stream_relay.dart';
 import 'services/server_profile_service.dart';
+import 'services/listening_log.dart';
 import 'services/sync/browser_sign_in.dart';
 import 'services/sync/sync_account.dart';
 import 'services/sync/sync_remote.dart';
@@ -81,7 +83,12 @@ Future<void> main() async {
   final volume = await playbackSettings.loadVolume();
   final audiobookSpeed = await playbackSettings.loadAudiobookSpeed();
   final savedQueue = await playbackSettings.loadQueue();
+  final bookmarks = BookmarkProvider();
+  final listeningLog = await ListeningLog.open();
   await library.load();
+  await bookmarks.load().catchError((Object error) {
+    debugPrint('Bookmarks unreadable: ${error.runtimeType}');
+  });
   // The native downloader takes up to a second to start; keep it off the
   // first frame. Orphan cleanup runs first so resumed downloads cannot race
   // with it.
@@ -130,6 +137,7 @@ Future<void> main() async {
         : const UnavailableSyncAccount(),
     library,
     servers: servers,
+    bookmarks: bookmarks,
   );
   await sync.load();
   sync.startAutoSync();
@@ -141,6 +149,8 @@ Future<void> main() async {
     serverLibrary: serverLibrary,
     relay: relay,
     sync: sync,
+    bookmarks: bookmarks,
+    listeningLog: listeningLog,
     appearance: appearance,
     localizations: localizations,
     playbackSettings: playbackSettings,
@@ -160,6 +170,8 @@ class MusicStreamApp extends StatelessWidget {
     required this.serverLibrary,
     this.relay,
     required this.sync,
+    required this.bookmarks,
+    required this.listeningLog,
     required this.appearance,
     required this.localizations,
     required this.playbackSettings,
@@ -174,6 +186,8 @@ class MusicStreamApp extends StatelessWidget {
   final ServerLibrary serverLibrary;
   final StreamRelay? relay;
   final SyncProvider sync;
+  final BookmarkProvider bookmarks;
+  final ListeningLog listeningLog;
   final AppearanceProvider appearance;
   final AppLocalizations Function() localizations;
   final PlaybackSettingsService playbackSettings;
@@ -212,6 +226,7 @@ class MusicStreamApp extends StatelessWidget {
           ChangeNotifierProvider.value(value: servers),
           ChangeNotifierProvider.value(value: serverLibrary),
           ChangeNotifierProvider.value(value: sync),
+          ChangeNotifierProvider.value(value: bookmarks),
           ChangeNotifierProvider.value(value: appearance),
           ChangeNotifierProvider(
             create: (_) => BookGuideProvider(
@@ -223,6 +238,7 @@ class MusicStreamApp extends StatelessWidget {
             create: (_) => _restoreQueue(PlayerProvider(
               headersFor: servers.headersFor,
               relay: relay,
+              log: listeningLog,
               isAvailable: !library.streamsFromServers
                   ? null
                   : (track) async {

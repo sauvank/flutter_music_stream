@@ -7,6 +7,7 @@ import 'package:just_audio/just_audio.dart';
 
 import '../models/music_track.dart';
 import '../services/audio_codec_support.dart';
+import '../services/listening_log.dart';
 import '../services/stream_relay.dart';
 
 class PlayerProvider extends ChangeNotifier {
@@ -28,8 +29,10 @@ class PlayerProvider extends ChangeNotifier {
     Duration fadeDuration = const Duration(milliseconds: 500),
     double volume = 1,
     AudioPlayer? audioPlayer,
+    ListeningLog? log,
     AudioCodecSupport codecSupport = const AudioCodecSupport(),
   })  : _codecSupport = codecSupport,
+        _log = log ?? ListeningLog(),
         _fadeDuration = fadeDuration,
         _audiobookSpeed = audiobookSpeed,
         _volume = volume.clamp(0, 1),
@@ -66,6 +69,7 @@ class PlayerProvider extends ChangeNotifier {
           track.isAudiobook &&
           _hasReachedBookmark(track, _player.position)) {
         _lastPersistedAt = DateTime.now();
+        _log.heard(track.id, _lastPersistedAt);
         unawaited(onPositionChanged?.call(track.id, _player.position));
       }
     }));
@@ -87,6 +91,8 @@ class PlayerProvider extends ChangeNotifier {
           _hasReachedBookmark(track, position) &&
           now.difference(_lastPersistedAt) >= const Duration(seconds: 5)) {
         _lastPersistedAt = now;
+        if (track.isAudiobook) _log.heard(track.id, now);
+        _forgetSleep(track, position);
         unawaited(onPositionChanged?.call(track.id, position));
       }
       final sleepChapter = _sleepChapter;
@@ -110,6 +116,7 @@ class PlayerProvider extends ChangeNotifier {
       if (_wantedIndex != null && index != _wantedIndex) return;
       if (_sleepAtTrackEnd && _reachedTrackEnd) {
         _cancelSleepTimer();
+        _markSlept(_endedDuration);
         unawaited(_pause().then((_) => _player.seek(Duration.zero)));
       }
       final previous = _current;
@@ -254,6 +261,91 @@ class PlayerProvider extends ChangeNotifier {
       return true;
     }
     return false;
+  }
+
+  final ListeningLog _log;
+
+  /// Time since [track] was last heard, here or on a synced device.
+  Duration _awayFrom(MusicTrack track) {
+    final here = _log.heardAt(track.id);
+    final any = track.lastPlayedAt;
+    final last = here == null || any != null && any.isAfter(here) ? any : here;
+    if (last == null) return Duration.zero;
+    final away = DateTime.now().difference(last);
+    return away.isNegative ? Duration.zero : away;
+  }
+
+  /// How much of a book to repeat after [away]: the longer the break, the
+  /// more it takes to find the thread again.
+  static Duration rewindAfter(Duration away) => Duration(
+        seconds: away < const Duration(minutes: 5)
+            ? 3
+            : away < const Duration(hours: 3)
+                ? 10
+                : away < const Duration(days: 2)
+                    ? 20
+                    : 30,
+      );
+
+  /// Where to resume [track], paused at [position]: a little earlier, but
+  /// never in the chapter before.
+  ///
+  /// [opening] it after a short break resumes exactly there.
+  Duration _resumeFrom(
+    MusicTrack track,
+    Duration position, {
+    bool opening = false,
+  }) {
+    if (opening && _awayFrom(track) < const Duration(minutes: 5)) {
+      return position;
+    }
+    if (!track.isAudiobook || position <= const Duration(seconds: 3)) {
+      return position;
+    }
+    final target = position - rewindAfter(_awayFrom(track));
+    final chapter = track.chapterIndexAt(position.inMilliseconds);
+    final start = chapter < 0
+        ? Duration.zero
+        : Duration(milliseconds: track.chapters[chapter].startMs);
+    return target > start ? target : start;
+  }
+
+  /// Set by a jump made while paused: it plays from there exactly.
+  bool _placed = false;
+
+  /// The break a book was resumed after, and when.
+  ({String id, Duration away, DateTime at})? _comeback;
+  String? _comebackDismissed;
+  static const _longBreak = Duration(days: 2);
+
+  void _noteComeback(MusicTrack track) {
+    final away = _awayFrom(track);
+    if (!track.isAudiobook || away < _longBreak) return;
+    _comebackDismissed = null;
+    _comeback = (id: track.id, away: away, at: DateTime.now());
+  }
+
+  /// How long the current book had been left, when long enough to have
+  /// forgotten it; null again after a few minutes of listening.
+  Duration? get comeback {
+    final track = _current;
+    if (track == null || !track.isAudiobook || _comebackDismissed == track.id) {
+      return null;
+    }
+    final resumed = _comeback;
+    if (resumed != null && resumed.id == track.id) {
+      return DateTime.now().difference(resumed.at) < const Duration(minutes: 10)
+          ? resumed.away
+          : null;
+    }
+    if (playing) return null;
+    final away = _awayFrom(track);
+    return away >= _longBreak ? away : null;
+  }
+
+  void dismissComeback() {
+    _comebackDismissed = _current?.id;
+    notifyListeners();
   }
 
   String? _queueKey;
@@ -413,13 +505,16 @@ class PlayerProvider extends ChangeNotifier {
     final index = chapterIndexAt(_player.position);
     _cancelSleepTimer();
     if (index >= 0) _sleepChapter = index;
+    _markSleepStart();
     notifyListeners();
   }
 
   /// Pauses with a long fade after [delay]; null cancels the sleep timer.
   void setSleepTimer(Duration? delay) {
     _cancelSleepTimer();
+    _log.sleep = null;
     if (delay != null) {
+      _markSleepStart();
       _sleepAt = DateTime.now().add(delay);
       _sleepTimer = Timer(delay, () => unawaited(_sleep()));
     }
@@ -430,7 +525,79 @@ class PlayerProvider extends ChangeNotifier {
   void setSleepAtTrackEnd() {
     _cancelSleepTimer();
     _sleepAtTrackEnd = true;
+    _markSleepStart();
     notifyListeners();
+  }
+
+  void _markSleepStart() {
+    final track = _current;
+    _log.sleep = track == null || !track.isAudiobook
+        ? null
+        : SleepStart(
+            trackId: track.id,
+            // A book restored or opening still reports 0:00.
+            position: _pendingRestore?.position ??
+                _opening?.position ??
+                _player.position,
+          );
+  }
+
+  /// The timer paused the book at [position].
+  void _markSlept(Duration position) {
+    final start = _log.sleep;
+    if (start == null) return;
+    _log.sleep = SleepStart(
+      trackId: start.trackId,
+      position: start.position,
+      pausedAt: position,
+    );
+  }
+
+  /// Once listening has gone on for a while, nobody wants to go back.
+  void _forgetSleep(MusicTrack track, Duration position) {
+    final paused = _log.sleep?.pausedAt;
+    if (paused == null) return;
+    if (_log.sleep!.trackId != track.id ||
+        position > paused + const Duration(minutes: 10)) {
+      _log.sleep = null;
+    }
+  }
+
+  /// Where the sleep timer was started, once it has paused the book.
+  ({MusicTrack track, Duration position})? get sleepReturn {
+    final start = _log.sleep;
+    if (start == null || start.pausedAt == null) return null;
+    final track = _queue.where((item) => item.id == start.trackId).firstOrNull;
+    return track == null ? null : (track: track, position: start.position);
+  }
+
+  void dismissSleepReturn() {
+    _log.sleep = null;
+    notifyListeners();
+  }
+
+  /// Plays again from where the sleep timer was started.
+  Future<void> returnFromSleep() async {
+    final target = sleepReturn;
+    if (target == null) return;
+    final index = _queue.indexOf(target.track);
+    dismissSleepReturn();
+    if (_pendingRestore != null) {
+      _current = target.track;
+      _pendingRestore = (index: index, position: target.position);
+      if (!await _reach(target.track, _applyPendingRestore)) return;
+    } else if (target.track.id == _current?.id) {
+      await seek(target.position);
+    } else {
+      _wantedIndex = null;
+      relay?.fetcher.release();
+      await _player.seek(target.position, index: index);
+      _current = target.track;
+      _announceTrack();
+    }
+    _placed = false;
+    notifyListeners();
+    if (!_player.playing) await _playWithFade();
   }
 
   void _cancelSleepTimer() {
@@ -444,12 +611,18 @@ class PlayerProvider extends ChangeNotifier {
   Future<void> _sleep({bool fade = true}) async {
     _cancelSleepTimer();
     notifyListeners();
-    if (!_player.playing) return;
+    if (!_player.playing) {
+      // Paused by hand before: nobody fell asleep.
+      _log.sleep = null;
+      return;
+    }
     if (!fade) {
+      _markSlept(_player.position);
       await _pause();
       return;
     }
     if (await _fadeTo(0, duration: const Duration(seconds: 8))) {
+      _markSlept(_player.position);
       await _pause();
       await _player.setVolume(_volume);
     }
@@ -530,7 +703,7 @@ class PlayerProvider extends ChangeNotifier {
   /// Where [track] starts when opened. Only audiobooks resume: a song
   /// reopened at its saved position could start seconds before its end and
   /// give way to the next track.
-  static Duration _openingPosition(MusicTrack track) {
+  Duration _openingPosition(MusicTrack track) {
     if (!track.isAudiobook) return Duration.zero;
     final total = track.durationMs;
     // Only a genuinely completed book starts over. Treating the last
@@ -539,7 +712,8 @@ class PlayerProvider extends ChangeNotifier {
     if (total != null && total > 1000 && track.lastPositionMs >= total - 1000) {
       return Duration.zero;
     }
-    return Duration(milliseconds: track.lastPositionMs);
+    return _resumeFrom(track, Duration(milliseconds: track.lastPositionMs),
+        opening: true);
   }
 
   Future<void> playTrack(MusicTrack track, List<MusicTrack> library) async {
@@ -567,6 +741,9 @@ class PlayerProvider extends ChangeNotifier {
     }
     final startIndex = library.indexWhere((item) => item.id == track.id);
     final queue = library;
+    final position = _openingPosition(track);
+    _noteComeback(track);
+    _placed = false;
     // The server may take seconds: the track shows up at once.
     var request = _playRequest;
     if (isAvailable != null && await isAvailable!(track)) {
@@ -580,11 +757,11 @@ class PlayerProvider extends ChangeNotifier {
       _queueRevision++;
       final sources = queue.map(_audioSource).toList();
       _want(track, startIndex < 0 ? 0 : startIndex);
-      _openAt(track, _openingPosition(track));
+      _openAt(track, position);
       return _player.setAudioSources(
         sources,
         initialIndex: startIndex < 0 ? 0 : startIndex,
-        initialPosition: _openingPosition(track),
+        initialPosition: position,
         preload: true,
       );
     });
@@ -777,9 +954,15 @@ class PlayerProvider extends ChangeNotifier {
       await _pause();
       return;
     }
-    final restored = _current;
-    if (_pendingRestore != null && restored != null) {
-      if (!await _reach(restored, _applyPendingRestore)) return;
+    final track = _current;
+    if (_pendingRestore case final pending? when track != null) {
+      _pendingRestore = (
+        index: pending.index,
+        position: _resumeFrom(track, pending.position, opening: true),
+      );
+      _noteComeback(track);
+      _placed = true;
+      if (!await _reach(track, _applyPendingRestore)) return;
     }
     if (_player.playing) {
       if (await _fadeTo(0)) {
@@ -790,11 +973,15 @@ class PlayerProvider extends ChangeNotifier {
     }
     // Picking a book back up repeats the last words before the pause.
     // Only once loaded: before that the player may report 0:00.
-    if (_current?.isAudiobook == true &&
-        _player.processingState == ProcessingState.ready &&
-        _player.position > const Duration(seconds: 3)) {
-      await _player.seek(_player.position - const Duration(seconds: 3));
+    if (track != null &&
+        track.isAudiobook &&
+        !_placed &&
+        _player.processingState == ProcessingState.ready) {
+      _noteComeback(track);
+      final from = _resumeFrom(track, _player.position);
+      if (from != _player.position) await _player.seek(from);
     }
+    _placed = false;
     await _playWithFade();
   }
 
@@ -834,6 +1021,7 @@ class PlayerProvider extends ChangeNotifier {
     await _applyPendingRestore();
     _opening = null;
     _reachedTrackEnd = false;
+    _placed = !_player.playing;
     // Jumping elsewhere moves "end of chapter" to the chapter landed in.
     if (_sleepChapter != null) {
       final index = chapterIndexAt(position);

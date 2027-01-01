@@ -13,6 +13,9 @@ import '../services/audio_output_service.dart';
 import '../widgets/artwork_scheme.dart';
 import '../widgets/audio_visualizer.dart';
 import '../widgets/book_guide_panel.dart';
+import '../widgets/book_bookmarks.dart';
+import '../widgets/book_characters.dart';
+import '../widgets/book_resume.dart';
 import '../widgets/book_scene.dart';
 import '../widgets/track_artwork.dart';
 import 'lyrics_sheet.dart';
@@ -240,9 +243,10 @@ class NowPlayingScreen extends StatelessWidget {
                         ),
                       ],
                     ),
-                    if (track.isAudiobook)
-                      const _AudiobookPanel()
-                    else ...[
+                    if (track.isAudiobook) ...[
+                      BookResumeCards(track: track),
+                      const _AudiobookPanel(),
+                    ] else ...[
                       SizedBox(height: compactHeight ? 12 : 22),
                       ValueListenableBuilder<Duration>(
                         valueListenable: player.positionListenable,
@@ -705,8 +709,14 @@ class _AudiobookPanel extends StatelessWidget {
                 icon: const Icon(Icons.auto_stories_outlined),
                 label: Text(l10n.guideOpen),
               ),
+            OutlinedButton.icon(
+              onPressed: () => showBookBookmarksSheet(context, track),
+              icon: const Icon(Icons.bookmarks_outlined),
+              label: Text(l10n.bookmarks),
+            ),
           ],
         ),
+        BookSceneFaces(track: track),
       ],
     );
   }

@@ -2118,4 +2118,71 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get guideTooEarly =>
       'Rien à raconter pour l’instant : continuez l’écoute.';
+
+  @override
+  String get sleepReturnTitle => 'Endormi en route ?';
+
+  @override
+  String sleepReturnText(String place) {
+    return 'La minuterie a été lancée à : $place.';
+  }
+
+  @override
+  String get sleepReturnAction => 'Y revenir';
+
+  @override
+  String get previouslyTitle => 'Précédemment…';
+
+  @override
+  String previouslyText(int days) {
+    return 'Dernière écoute il y a $days jours. Un rappel du chapitre précédent ?';
+  }
+
+  @override
+  String get previouslyAction => 'Lire le rappel';
+
+  @override
+  String get bookmarks => 'Marque-pages';
+
+  @override
+  String get bookmarkAdd => 'Marquer cet instant';
+
+  @override
+  String get bookmarksEmpty => 'Aucun marque-page dans ce livre.';
+
+  @override
+  String get bookmarkNote => 'Note';
+
+  @override
+  String get bookmarkNoteHint => 'Facultative';
+
+  @override
+  String get bookmarkEditNote => 'Modifier la note';
+
+  @override
+  String get bookmarkDelete => 'Supprimer';
+
+  @override
+  String get guideWords => 'Lexique';
+
+  @override
+  String get guideWordsSearch => 'Chercher un mot';
+
+  @override
+  String get guideMap => 'Carte';
+
+  @override
+  String get guideMapFull => 'Plein écran';
+
+  @override
+  String get guideText => 'Texte';
+
+  @override
+  String get guideTextFollow => 'Suivre la voix';
+
+  @override
+  String get guideTextFailed => 'Le texte n’a pas pu être chargé.';
+
+  @override
+  String get guideTextRetry => 'Réessayer';
 }

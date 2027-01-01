@@ -35,11 +35,18 @@ class BookGuideService {
 
   /// Where [image] of the guide at [address] is. Null for anything but a plain
   /// picture name: the guide must not choose what else gets requested.
-  static Uri? sceneAddress(Uri address, String image) {
-    if (!RegExp(r'^[\w-]+\.(jpg|jpeg|png|webp)$').hasMatch(image)) return null;
+  static Uri? sceneAddress(Uri address, String image) =>
+      _beside(address, image, 'jpg|jpeg|png|webp');
+
+  /// Same for the text of the book.
+  static Uri? textAddress(Uri address, String file) =>
+      _beside(address, file, 'json');
+
+  static Uri? _beside(Uri address, String file, String types) {
+    if (!RegExp('^[\\w-]+\\.($types)\$').hasMatch(file)) return null;
     final folder =
         '$address'.replaceFirst(RegExp(r'\.guide\.json$'), '.scenes/');
-    return folder == '$address' ? null : Uri.tryParse('$folder$image');
+    return folder == '$address' ? null : Uri.tryParse('$folder$file');
   }
 
   /// A picture of the guide, from its copy on the device when there is one.
