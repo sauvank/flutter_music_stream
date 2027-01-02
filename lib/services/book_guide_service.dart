@@ -33,6 +33,41 @@ class BookGuideService {
     return address == source ? null : Uri.tryParse(address);
   }
 
+  /// The list of the guides below the server folder [root], by fingerprint.
+  static Uri indexOf(Uri root) => _below(root, ['guides.json']);
+
+  static Uri _below(Uri root, List<String> path) => root.replace(pathSegments: [
+        for (final segment in root.pathSegments)
+          if (segment.isNotEmpty) segment,
+        ...path,
+      ]);
+
+  /// Guide addresses by the SHA-256 of the book they are for, so a book is
+  /// recognised wherever its copy came from. Empty without a list at [root].
+  /// Throws when that cannot be told.
+  Future<Map<String, Uri>> index(
+    Uri root, {
+    Map<String, String> headers = const {},
+  }) async {
+    final guides = (await _read(indexOf(root), headers, _object))?['guides'];
+    return {
+      if (guides is Map<String, dynamic>)
+        for (final MapEntry(:key, :value) in guides.entries)
+          if (value is String && _isGuidePath(value))
+            key.toLowerCase(): _below(root, value.split('/')),
+    };
+  }
+
+  static Map<String, dynamic> _object(String source) =>
+      jsonDecode(source) as Map<String, dynamic>;
+
+  /// Only below the server folder: the list must not choose what else gets
+  /// requested.
+  static bool _isGuidePath(String path) =>
+      path.endsWith('.guide.json') &&
+      !path.contains(r'\') &&
+      path.split('/').every((part) => !const {'', '.', '..'}.contains(part));
+
   /// Where [image] of the guide at [address] is. Null for anything but a plain
   /// picture name: the guide must not choose what else gets requested.
   static Uri? sceneAddress(Uri address, String image) =>
@@ -76,7 +111,16 @@ class BookGuideService {
   Future<BookGuide?> load(
     Uri address, {
     Map<String, String> headers = const {},
-  }) async {
+  }) =>
+      _read(address, headers, BookGuide.parse);
+
+  /// What [parse] makes of the file at [address], or of its copy on the device
+  /// when it cannot be read. Null when the server has no such file.
+  Future<T?> _read<T>(
+    Uri address,
+    Map<String, String> headers,
+    T Function(String source) parse,
+  ) async {
     final key = sha256.convert(utf8.encode('$address')).toString();
     final copy = File(p.join((await _directory()).path, 'guides', '$key.json'));
     try {
@@ -90,14 +134,14 @@ class BookGuideService {
       );
       if (response.statusCode == 404) return null;
       final source = response.data ?? '';
-      final guide = await compute(BookGuide.parse, source);
+      final result = await compute(parse, source);
       await copy.parent.create(recursive: true);
       await copy.writeAsString(source, flush: true);
-      return guide;
+      return result;
     } catch (error) {
       if (!await copy.exists()) rethrow;
       debugPrint('Book guide read from its copy: ${error.runtimeType}');
-      return compute(BookGuide.parse, await copy.readAsString());
+      return compute(parse, await copy.readAsString());
     }
   }
 }

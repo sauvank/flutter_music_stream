@@ -1,5 +1,9 @@
 # Historique
 
+## 2027-01-02 — Guide d’un livre retrouvé par empreinte
+
+- Sur le téléphone, un livre téléchargé depuis un ancien emplacement ne trouvait pas son guide (ni fiches, ni images, ni Diapo). Il est maintenant reconnu par l’empreinte SHA-256 du fichier, grâce à la liste `guides.json` du serveur ; l’adresse d’origine ne sert plus qu’en secours.
+
 ## 2027-01-02 — Publication Play
 
 - Chaque version part sur les pistes interne et production, pour pouvoir l’essayer sans attendre l’examen de Google.

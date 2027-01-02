@@ -10,6 +10,7 @@ import 'package:just_audio_background/just_audio_background.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'models/server_profile.dart';
 import 'providers/appearance_provider.dart';
 import 'providers/book_guide_provider.dart';
 import 'providers/bookmark_provider.dart';
@@ -232,6 +233,10 @@ class MusicStreamApp extends StatelessWidget {
             create: (_) => BookGuideProvider(
               headersFor: servers.headersFor,
               prepare: servers.loadCredentials,
+              servers: () => [
+                for (final profile in servers.profiles)
+                  if (profile.type != ServerType.ftp) servers.rootOf(profile),
+              ],
             ),
           ),
           ChangeNotifierProvider(

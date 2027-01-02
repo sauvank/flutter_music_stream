@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -73,5 +74,68 @@ void main() {
 
     await server.close(force: true);
     expect(await provider().scene(track, 'a.jpg'), bytes);
+  });
+
+  test('a copy finds its guide by fingerprint, whatever its first address',
+      () async {
+    final id = 'ab' * 32;
+    final guide = jsonEncode({'version': 1, 'text': 'text.json'});
+    final answers = {
+      '/dav/Music/guides.json': jsonEncode({
+        'guides': {
+          id: 'Books/My Book [1].guide.json',
+          'cd' * 32: '../../private.guide.json',
+        },
+      }),
+      '/dav/Music/Books/My%20Book%20%5B1%5D.guide.json': guide,
+      '/dav/Music/Books/My%20Book%20%5B1%5D.scenes/a.jpg': 'picture',
+    };
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    final requests = <String>[];
+    server.listen((request) {
+      requests.add(request.uri.path);
+      final answer = answers[request.uri.path];
+      request.response.statusCode = answer == null ? 404 : 200;
+      if (answer != null) request.response.add(utf8.encode(answer));
+      request.response.close();
+    });
+    final directory = await Directory.systemTemp.createTemp('fingerprint');
+    addTearDown(() => directory.delete(recursive: true));
+    final root = Uri.parse('http://127.0.0.1:${server.port}/dav/Music/');
+    // A server that is gone must not hide the one that has the guide.
+    final gone = Uri.parse('http://127.0.0.1:1/');
+    BookGuideProvider provider() => BookGuideProvider(
+          headersFor: (_) => const {},
+          servers: () => [gone, root],
+          service:
+              BookGuideService(dio: Dio(), directory: () async => directory),
+        );
+    MusicTrack copy(String id) => MusicTrack(
+          id: id,
+          title: 'x',
+          uri: 'file:///music/x.m4b',
+          sourceUri: gone.resolve('old/x.m4b').toString(),
+          addedAt: DateTime.utc(2026),
+        );
+    Future<void> found(BookGuideProvider provider) async {
+      final done = Completer<void>();
+      provider.addListener(done.complete);
+      expect(provider.guideOf(copy(id)), isNull);
+      await done.future.timeout(const Duration(seconds: 10));
+      expect(provider.guideOf(copy(id))?.text, 'text.json');
+    }
+
+    final online = provider();
+    await found(online);
+    expect(utf8.decode(await online.scene(copy(id), 'a.jpg')), 'picture');
+    // The list cannot send the app outside the server folder.
+    expect(
+        await BookGuideService(dio: Dio(), directory: () async => directory)
+            .index(root),
+        hasLength(1));
+    expect(requests.every(answers.containsKey), isTrue);
+
+    await server.close(force: true);
+    await found(provider());
   });
 }
