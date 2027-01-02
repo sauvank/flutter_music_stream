@@ -1,5 +1,10 @@
 # Historique
 
+## 2027-01-02 — Livres audio : tous les présents
+
+- Sous l’illustration s’affichent tous les personnages présents à ce moment de l’histoire, même silencieux ou absents du dessin, et ils disparaissent quand ils s’en vont (liste `casts` du guide : `[début, [personnages]]`, `null` si on ne sait pas).
+- Là où le guide ne le dit pas : ceux de l’image, plus ceux qui ont parlé dans les trois dernières minutes du même chapitre.
+
 ## 2027-01-02 — Livres audio : qui parle
 
 - Sous l’illustration (lecteur, mode Diapo, panneau du PC), le visage du personnage qui parle s’agrandit et s’entoure de lumière, les autres s’estompent. Pendant la narration, tous restent normaux. Il faut un guide qui contient la liste `voices` (`[début, fin, personnage]`, en millisecondes).

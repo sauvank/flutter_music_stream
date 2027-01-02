@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -58,7 +59,7 @@ class BookCharactersGrid extends StatelessWidget {
       );
 }
 
-/// Faces of the characters of the scene being told; each opens its card.
+/// Faces of the characters there at this moment of the story; each opens its card.
 class BookSceneFaces extends StatelessWidget {
   const BookSceneFaces({super.key, required this.track});
   final MusicTrack track;
@@ -70,72 +71,88 @@ class BookSceneFaces extends StatelessWidget {
     return HeardSoFar(
       track: track,
       guide: guide,
-      builder: (view) {
-        final present = view.present;
-        if (present.isEmpty) return const SizedBox.shrink();
-        return Padding(
-          padding: const EdgeInsets.only(top: 14),
-          child: _Speaker(
-            guide: guide,
-            among: {for (final known in present) known.character.id},
-            builder: (speaker) => Wrap(
+      builder: (view) => _Conversation(
+        guide: guide,
+        builder: (cast, talking, speaker) {
+          final present = view.present(cast, talking);
+          if (present.isEmpty) return const SizedBox.shrink();
+          final heard = present.any((known) => known.character.id == speaker);
+          return Padding(
+            padding: const EdgeInsets.only(top: 14),
+            child: Wrap(
               alignment: WrapAlignment.center,
               spacing: 6,
               runSpacing: 6,
               children: [
                 for (final (index, known) in present.indexed)
                   _Face(
+                    key: ValueKey(known.character.id),
                     known: known,
-                    speaking:
-                        speaker == null ? null : speaker == known.character.id,
+                    speaking: heard ? speaker == known.character.id : null,
                     onTap: () =>
                         showBookCharacters(context, track, present, index),
                   ),
               ],
             ),
-          ),
-        );
-      },
+          );
+        },
+      ),
     );
   }
 }
 
-/// Rebuilds when the voice passes to another character of [among], not on
-/// every tick. Null while none of them speaks.
-class _Speaker extends StatefulWidget {
-  const _Speaker({
-    required this.guide,
-    required this.among,
-    required this.builder,
-  });
+/// Who is there, who takes part in the conversation, and who is speaking (null
+/// while the narrator does). Rebuilds when that changes, not on every tick.
+class _Conversation extends StatefulWidget {
+  const _Conversation({required this.guide, required this.builder});
   final BookGuide guide;
-  final Set<String> among;
-  final Widget Function(String? speaker) builder;
+  final Widget Function(
+    List<String>? cast,
+    List<String> talking,
+    String? speaker,
+  ) builder;
 
   @override
-  State<_Speaker> createState() => _SpeakerState();
+  State<_Conversation> createState() => _ConversationState();
 }
 
-class _SpeakerState extends State<_Speaker> {
+class _ConversationState extends State<_Conversation> {
   late final _position = context.read<PlayerProvider>().positionListenable;
+  List<String>? _cast;
+  List<String> _talking = const [];
   String? _speaker;
 
-  String? get _now {
-    final id = widget.guide.speakerAt(_position.value.inMilliseconds);
-    return widget.among.contains(id) ? id : null;
+  /// Whether anything changed.
+  bool _update() {
+    final now = _position.value.inMilliseconds;
+    final cast = widget.guide.castAt(now);
+    final speaker = widget.guide.speakerAt(now);
+    // Someone gone must not stay for having spoken a moment ago.
+    final talking = cast == null
+        ? widget.guide.talkingAt(now)
+        : [if (speaker != null) speaker];
+    if (speaker == _speaker &&
+        listEquals(cast, _cast) &&
+        listEquals(talking, _talking)) {
+      return false;
+    }
+    _cast = cast;
+    _talking = talking;
+    _speaker = speaker;
+    return true;
   }
 
   @override
   void initState() {
     super.initState();
-    _speaker = _now;
+    _update();
     _position.addListener(_move);
   }
 
   @override
-  void didUpdateWidget(_Speaker old) {
+  void didUpdateWidget(_Conversation old) {
     super.didUpdateWidget(old);
-    _speaker = _now;
+    _update();
   }
 
   @override
@@ -145,18 +162,19 @@ class _SpeakerState extends State<_Speaker> {
   }
 
   void _move() {
-    final now = _now;
-    if (now != _speaker) setState(() => _speaker = now);
+    if (_update()) setState(() {});
   }
 
   @override
-  Widget build(BuildContext context) => widget.builder(_speaker);
+  Widget build(BuildContext context) =>
+      widget.builder(_cast, _talking, _speaker);
 }
 
 /// A face and its name. [speaking] lights it up, or dims it while another one
 /// speaks; null leaves it as it is. Nothing around it moves.
 class _Face extends StatelessWidget {
   const _Face({
+    super.key,
     required this.known,
     required this.speaking,
     required this.onTap,

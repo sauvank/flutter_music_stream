@@ -65,6 +65,14 @@ void main() {
       [40000, 42000, 'Bob'],
       [42000, 44000, 'Ana'],
     ],
+    'casts': [
+      [
+        500000,
+        ['Ana', 'Zed']
+      ],
+      [510000, []],
+      [520000, null],
+    ],
   }));
   final text = BookText([
     for (var i = 0; i < 100; i++)
@@ -331,6 +339,33 @@ void main() {
     );
   });
 
+  test('a conversation ends with its chapter', () {
+    final guide = BookGuide.parse(jsonEncode({
+      'version': 1,
+      'recaps': [
+        {'fromMs': 5000, 'chapter': 1, 'text': ''},
+      ],
+      'characters': [
+        for (final id in ['ana', 'bob'])
+          {
+            'id': id,
+            'states': [
+              {'fromMs': 0, 'name': id, 'text': ''},
+            ],
+          },
+      ],
+      'voices': [
+        [1000, 2000, 'bob'],
+        [3000, 4000, 'ana'],
+        [6000, 7000, 'bob'],
+      ],
+    }));
+    expect(guide.talkingAt(500), isEmpty);
+    expect(guide.talkingAt(4500), ['ana', 'bob']);
+    expect(guide.talkingAt(5500), isEmpty);
+    expect(guide.talkingAt(6500), ['bob']);
+  });
+
   testWidgets('lights up the face of the one who speaks', (tester) async {
     await show(
       tester,
@@ -346,10 +381,35 @@ void main() {
     audio.emitPosition(const Duration(seconds: 41));
     await tester.pumpAndSettle();
     expect(lit(), isTrue);
-    // Someone who is not in the scene speaks: nobody is pointed at.
+    expect(find.text('Ana'), findsNothing);
+    // Someone who is not in the picture speaks: their face joins the others,
+    // and leaves a while after their last words.
     audio.emitPosition(const Duration(seconds: 43));
     await tester.pumpAndSettle();
     expect(lit(), isFalse);
+    expect(find.text('Ana'), findsOneWidget);
+    audio.emitPosition(const Duration(seconds: 100));
+    await tester.pumpAndSettle();
+    expect(find.text('Ana'), findsOneWidget);
+    audio.emitPosition(const Duration(seconds: 300));
+    await tester.pumpAndSettle();
+    expect(find.text('Ana'), findsNothing);
+    expect(find.text('Bob'), findsOneWidget);
+    // Where the guide tells who is there, silent ones show, and the one drawn
+    // in the picture but gone does not.
+    for (final (seconds, there) in [
+      (505, ['Ana', 'Zed']),
+      (515, <String>[]),
+      (525, ['Bob', 'Zed']),
+    ]) {
+      audio.emitPosition(Duration(seconds: seconds));
+      await tester.pumpAndSettle();
+      for (final name in ['Ana', 'Bob', 'Zed']) {
+        expect(find.text(name),
+            there.contains(name) ? findsOneWidget : findsNothing,
+            reason: '$name at $seconds s');
+      }
+    }
   });
 
   testWidgets('bookmarks a moment with a note, and goes back to it',

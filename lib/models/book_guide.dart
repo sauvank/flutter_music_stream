@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 import 'dart:typed_data';
 
 /// What an audiobook has told so far: recaps and characters, each one dated
@@ -13,6 +14,7 @@ class BookGuide {
     this.map,
     this.text,
     this.voices = const [],
+    this.casts = const [],
   });
 
   /// Reads the file prepared for a book; entries are put in listening order.
@@ -42,6 +44,11 @@ class BookGuide {
           if (item case [final num from, final num to, final String who])
             (fromMs: from.toInt(), toMs: to.toInt(), who: who),
       ]..sort((a, b) => a.fromMs.compareTo(b.fromMs)),
+      casts: [
+        for (final item in json['casts'] as List<Object?>? ?? const [])
+          if (item case [final num from, final List<Object?>? who])
+            (fromMs: from.toInt(), who: who?.whereType<String>().toList()),
+      ]..sort((a, b) => a.fromMs.compareTo(b.fromMs)),
     );
   }
 
@@ -68,9 +75,48 @@ class BookGuide {
   /// When each character speaks aloud, by id; never two at once.
   final List<({int fromMs, int toMs, String who})> voices;
 
+  /// Who is there, silent ones included, each time someone comes or goes.
+  /// Null where the guide does not tell.
+  final List<({int fromMs, List<String>? who})> casts;
+
+  /// Ids of the characters there at [positionMs]; null when not told.
+  List<String>? castAt(int positionMs) =>
+      casts.where((cast) => cast.fromMs <= positionMs).lastOrNull?.who;
+
   /// Id of the character speaking at [positionMs]; null while the narrator
   /// tells the story, or when the guide does not know.
   String? speakerAt(int positionMs) {
+    final voice = _lastVoice(positionMs);
+    if (voice < 0 || positionMs >= voices[voice].toMs) return null;
+    return voices[voice].who;
+  }
+
+  /// Ids of those taking part in the conversation at [positionMs]: they speak,
+  /// or did a moment ago in the same chapter. In the order of the guide, so
+  /// that faces do not change places.
+  List<String> talkingAt(int positionMs) {
+    // A recap comes when its chapter ends.
+    final chapter = recaps
+            .where((recap) => recap.fromMs <= positionMs)
+            .lastOrNull
+            ?.fromMs ??
+        0;
+    final since = max(chapter, positionMs - _conversationMs);
+    final ids = <String>{};
+    for (var i = _lastVoice(positionMs); i >= 0; i--) {
+      if (voices[i].toMs <= since) break;
+      ids.add(voices[i].who);
+    }
+    return [
+      for (final character in characters)
+        if (ids.contains(character.id)) character.id,
+    ];
+  }
+
+  static const _conversationMs = 3 * 60 * 1000;
+
+  /// Index of the last voice started at [positionMs], or -1.
+  int _lastVoice(int positionMs) {
     var (low, high) = (0, voices.length);
     while (low < high) {
       final middle = (low + high) ~/ 2;
@@ -80,9 +126,7 @@ class BookGuide {
         high = middle;
       }
     }
-    if (low == 0) return null;
-    final voice = voices[low - 1];
-    return positionMs < voice.toMs ? voice.who : null;
+    return low - 1;
   }
 
   /// Everything known at [positionMs], and nothing that comes later.
@@ -186,9 +230,14 @@ class BookGuideView {
   bool get isEmpty =>
       story == null && recaps.isEmpty && characters.isEmpty && scenes.isEmpty;
 
-  /// Characters of the latest scene, in the order of the guide.
-  List<({GuideCharacter character, GuideCharacterState state})> get present => [
-        for (final id in scenes.firstOrNull?.who ?? const <String>[])
+  /// Characters of [cast], who are there; when it is not told, those of the
+  /// latest picture. Then those of [talking] left out.
+  List<({GuideCharacter character, GuideCharacterState state})> present(
+    List<String>? cast,
+    List<String> talking,
+  ) =>
+      [
+        for (final id in {...?(cast ?? scenes.firstOrNull?.who), ...talking})
           ...characters.where((known) => known.character.id == id),
       ];
 }
