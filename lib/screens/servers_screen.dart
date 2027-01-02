@@ -15,6 +15,7 @@ import '../providers/server_provider.dart';
 import '../l10n/l10n.dart';
 import '../services/server_scan_service.dart';
 import '../widgets/add_server_sheet.dart';
+import '../widgets/loading_ring.dart';
 import 'downloads_sheet.dart';
 
 void _downloadServer(
@@ -863,12 +864,13 @@ class _RemoteTile extends StatelessWidget {
     final downloadProgress = context.select<DownloadQueueProvider, double?>(
       (downloads) => downloads.activeProgress(entry.uri.toString()),
     );
-    final preview =
-        context.select<PlayerProvider, ({bool selected, bool playing})>(
+    final preview = context
+        .select<PlayerProvider, ({bool selected, bool playing, bool loading})>(
       (player) => (
         selected: player.current?.uri == entry.uri.toString() ||
             player.current?.sourceUri == entry.uri.toString(),
         playing: player.playing,
+        loading: player.loading,
       ),
     );
     return Card(
@@ -911,16 +913,20 @@ class _RemoteTile extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       if (servers.selected!.type != ServerType.ftp)
-                        IconButton.filledTonal(
-                          tooltip: preview.selected && preview.playing
-                              ? context.l10n.pause
-                              : context.l10n.streamFromServer,
-                          onPressed: preview.selected
-                              ? context.read<PlayerProvider>().toggle
-                              : () => _preview(context, servers, details),
-                          icon: Icon(preview.selected && preview.playing
-                              ? Icons.pause_rounded
-                              : Icons.play_arrow_rounded),
+                        LoadingRing(
+                          loading: preview.selected && preview.loading,
+                          size: 38,
+                          child: IconButton.filledTonal(
+                            tooltip: preview.selected && preview.playing
+                                ? context.l10n.pause
+                                : context.l10n.streamFromServer,
+                            onPressed: preview.selected
+                                ? context.read<PlayerProvider>().toggle
+                                : () => _preview(context, servers, details),
+                            icon: Icon(preview.selected && preview.playing
+                                ? Icons.pause_rounded
+                                : Icons.play_arrow_rounded),
+                          ),
                         ),
                       if (!downloaded && downloadProgress != null)
                         Padding(

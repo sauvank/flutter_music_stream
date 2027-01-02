@@ -13,6 +13,7 @@ import '../providers/sync_provider.dart';
 import '../widgets/audiobook_position_gate.dart';
 import '../providers/player_provider.dart';
 import '../providers/server_provider.dart';
+import '../widgets/loading_ring.dart';
 import '../widgets/track_artwork.dart';
 import 'desktop/desktop_navigation.dart';
 import 'desktop/desktop_shell.dart';
@@ -168,9 +169,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     super.dispose();
   }
 
-  void _showNowPlaying() => _showsDesktop
-      ? _desktop.showPanel(DesktopPanel.nowPlaying)
-      : _select(2);
+  void _showNowPlaying() =>
+      _showsDesktop ? _desktop.showPanel(DesktopPanel.nowPlaying) : _select(2);
 
   void _showServers() => _showsDesktop
       ? _desktop.go(const DesktopPage(DesktopView.servers))
@@ -577,14 +577,18 @@ class MiniPlayer extends StatelessWidget {
                             ],
                           ),
                         ),
-                        IconButton(
-                          tooltip: player.playing
-                              ? context.l10n.actionPause
-                              : context.l10n.actionPlay,
-                          onPressed: () => _tap(player.toggle),
-                          icon: Icon(player.playing
-                              ? Icons.pause_rounded
-                              : Icons.play_arrow_rounded),
+                        LoadingRing(
+                          loading: player.loading,
+                          size: 38,
+                          child: IconButton(
+                            tooltip: player.playing
+                                ? context.l10n.actionPause
+                                : context.l10n.actionPlay,
+                            onPressed: () => _tap(player.toggle),
+                            icon: Icon(player.playing
+                                ? Icons.pause_rounded
+                                : Icons.play_arrow_rounded),
+                          ),
                         ),
                         IconButton(
                           tooltip: context.l10n.actionNext,

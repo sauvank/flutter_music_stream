@@ -12,6 +12,7 @@ import '../../providers/server_library.dart';
 import '../../providers/server_provider.dart';
 import '../../widgets/artwork_scheme.dart';
 import '../../widgets/import_music_sheet.dart';
+import '../../widgets/loading_ring.dart';
 import '../library_screen.dart';
 import '../servers_screen.dart';
 import '../settings_screen.dart';
@@ -631,9 +632,14 @@ class _Spotlight extends StatelessWidget {
                             : book != null
                                 ? () => resumeAudiobook(context, book)
                                 : () => player.playAll(tracks),
-                        icon: Icon(state.playing
-                            ? Icons.pause_rounded
-                            : Icons.play_arrow_rounded),
+                        icon: LoadingRing(
+                          loading: state.loading,
+                          size: 26,
+                          color: const Color(0xFF17131F),
+                          child: Icon(state.playing
+                              ? Icons.pause_rounded
+                              : Icons.play_arrow_rounded),
+                        ),
                         label: Text(
                             state.playing ? l10n.actionPause : l10n.actionPlay),
                       ),
@@ -791,6 +797,7 @@ class _QuickTile extends StatelessWidget {
                     color: Colors.white,
                     foreground: const Color(0xFF17131F),
                     playing: state.playing,
+                    loading: state.loading,
                     onPressed: () {
                       final player = context.read<PlayerProvider>();
                       state.current ? player.toggle() : player.playAll(tracks);
@@ -1152,6 +1159,7 @@ class _CollectionPage extends StatelessWidget {
         color: scheme?.primary,
         foreground: scheme?.onPrimary,
         playing: state.playing,
+        loading: state.loading,
         onPressed: tracks.isEmpty
             ? null
             : state.current

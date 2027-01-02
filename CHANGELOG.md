@@ -1,5 +1,10 @@
 # Historique
 
+## 2027-01-02 — Chargement visible sur le bouton lecture
+
+- Le bouton lecture réagit dès l’appui et s’entoure d’un anneau tant que le fichier ou le serveur n’a pas répondu : lecteur, mini-lecteur, mode Diapo, pages et listes du PC, dossiers de serveur. Un second appui annule l’attente.
+- Sur Android, un morceau choisi dans une liste ne reste plus marqué « en démarrage » après son départ.
+
 ## 2027-01-02 — Phrase secrète gardée sur PC
 
 - Sur Windows, la phrase secrète de synchronisation était redemandée à chaque lancement : Firebase annonce « aucun compte » avant d’avoir relu la session, et l’app effaçait alors la clé. Elle n’est plus oubliée qu’à la déconnexion ou pour un autre compte.

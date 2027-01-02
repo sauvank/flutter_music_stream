@@ -409,120 +409,135 @@ class _Row extends StatelessWidget {
     final muted = TextStyle(fontSize: 13, color: colors.muted);
     final navigator = context.read<DesktopNavigator>();
     void prepare() => context.read<PlayerProvider>().prepare([track]);
-    final row = Hoverable(onLinger: prepare, builder: (context, hovered) {
-      final Widget number;
-      if (hovered) {
-        number = IconButton(
-          tooltip: state.playing ? l10n.actionPause : l10n.actionPlay,
-          padding: EdgeInsets.zero,
-          iconSize: 22,
-          color: colors.text,
-          onPressed:
-              state.current ? context.read<PlayerProvider>().toggle : onPlay,
-          icon: Icon(
-              state.playing ? Icons.pause_rounded : Icons.play_arrow_rounded),
-        );
-      } else if (state.playing) {
-        number = Icon(Icons.graphic_eq_rounded, size: 18, color: colors.accent);
-      } else {
-        number = Text(
-          '${albumNumbers ? track.trackNumber ?? index + 1 : index + 1}',
-          style: TextStyle(
-            fontSize: 14,
-            color: state.current ? colors.accent : colors.muted,
-            fontFeatures: const [FontFeature.tabularFigures()],
-          ),
-        );
-      }
-      return Material(
-        color: selected
-            ? colors.selected
-            : hovered
-                ? colors.hover
-                : Colors.transparent,
-        borderRadius: BorderRadius.circular(4),
-        child: columns.lay(
-          number: number,
-          title: Row(children: [
-            if (!albumNumbers) ...[
-              TrackArtwork(
-                track: track,
-                size: 40,
-                borderRadius: BorderRadius.circular(4),
+    final row = Hoverable(
+        onLinger: prepare,
+        builder: (context, hovered) {
+          final Widget number;
+          if (hovered) {
+            number = IconButton(
+              tooltip: state.playing ? l10n.actionPause : l10n.actionPlay,
+              padding: EdgeInsets.zero,
+              iconSize: 22,
+              color: colors.text,
+              onPressed: state.current
+                  ? context.read<PlayerProvider>().toggle
+                  : onPlay,
+              icon: Icon(state.playing
+                  ? Icons.pause_rounded
+                  : Icons.play_arrow_rounded),
+            );
+          } else if (state.loading) {
+            number = SizedBox.square(
+              dimension: 16,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: colors.accent,
               ),
-              const SizedBox(width: 12),
-            ],
-            Expanded(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    track.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w500,
-                      color: state.current ? colors.accent : colors.text,
-                    ),
+            );
+          } else if (state.playing) {
+            number =
+                Icon(Icons.graphic_eq_rounded, size: 18, color: colors.accent);
+          } else {
+            number = Text(
+              '${albumNumbers ? track.trackNumber ?? index + 1 : index + 1}',
+              style: TextStyle(
+                fontSize: 14,
+                color: state.current ? colors.accent : colors.muted,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            );
+          }
+          return Material(
+            color: selected
+                ? colors.selected
+                : hovered
+                    ? colors.hover
+                    : Colors.transparent,
+            borderRadius: BorderRadius.circular(4),
+            child: columns.lay(
+              number: number,
+              title: Row(children: [
+                if (!albumNumbers) ...[
+                  TrackArtwork(
+                    track: track,
+                    size: 40,
+                    borderRadius: BorderRadius.circular(4),
                   ),
-                  LinkText(
-                    l10n.metadata(track.artist),
-                    style: muted,
-                    onTap: track.isAudiobook
-                        ? null
-                        : () => navigator
-                            .go(DesktopPage(DesktopView.artist, track.artist)),
-                  ),
+                  const SizedBox(width: 12),
                 ],
+                Expanded(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        track.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w500,
+                          color: state.current ? colors.accent : colors.text,
+                        ),
+                      ),
+                      LinkText(
+                        l10n.metadata(track.artist),
+                        style: muted,
+                        onTap: track.isAudiobook
+                            ? null
+                            : () => navigator.go(
+                                DesktopPage(DesktopView.artist, track.artist)),
+                      ),
+                    ],
+                  ),
+                ),
+              ]),
+              album: Align(
+                alignment: Alignment.centerLeft,
+                child: LinkText(
+                  l10n.metadata(track.album),
+                  style: muted,
+                  onTap: track.isAudiobook
+                      ? null
+                      : () => navigator
+                          .go(DesktopPage(DesktopView.album, track.album)),
+                ),
+              ),
+              added: Text(
+                DateFormat.yMMMd(Localizations.localeOf(context).toString())
+                    .format(track.addedAt.toLocal()),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: muted,
+              ),
+              actions: track.favorite || hovered
+                  ? IconButton(
+                      tooltip: track.favorite
+                          ? l10n.removeFavorite
+                          : l10n.addFavorite,
+                      padding: EdgeInsets.zero,
+                      iconSize: 18,
+                      color: track.favorite ? colors.accent : colors.muted,
+                      onPressed: () => context
+                          .read<LibraryProvider>()
+                          .toggleFavorite(track.id),
+                      icon: Icon(track.favorite
+                          ? Icons.favorite_rounded
+                          : Icons.favorite_border_rounded),
+                    )
+                  : const SizedBox.shrink(),
+              copy: _CopyState(track: track, hovered: hovered),
+              duration: Text(
+                track.durationMs == null
+                    ? ''
+                    : formatTime(Duration(milliseconds: track.durationMs!)),
+                style: muted.copyWith(
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
               ),
             ),
-          ]),
-          album: Align(
-            alignment: Alignment.centerLeft,
-            child: LinkText(
-              l10n.metadata(track.album),
-              style: muted,
-              onTap: track.isAudiobook
-                  ? null
-                  : () =>
-                      navigator.go(DesktopPage(DesktopView.album, track.album)),
-            ),
-          ),
-          added: Text(
-            DateFormat.yMMMd(Localizations.localeOf(context).toString())
-                .format(track.addedAt.toLocal()),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: muted,
-          ),
-          actions: track.favorite || hovered
-              ? IconButton(
-                  tooltip:
-                      track.favorite ? l10n.removeFavorite : l10n.addFavorite,
-                  padding: EdgeInsets.zero,
-                  iconSize: 18,
-                  color: track.favorite ? colors.accent : colors.muted,
-                  onPressed: () =>
-                      context.read<LibraryProvider>().toggleFavorite(track.id),
-                  icon: Icon(track.favorite
-                      ? Icons.favorite_rounded
-                      : Icons.favorite_border_rounded),
-                )
-              : const SizedBox.shrink(),
-          copy: _CopyState(track: track, hovered: hovered),
-          duration: Text(
-            track.durationMs == null
-                ? ''
-                : formatTime(Duration(milliseconds: track.durationMs!)),
-            style: muted.copyWith(
-              fontFeatures: const [FontFeature.tabularFigures()],
-            ),
-          ),
-        ),
-      );
-    });
+          );
+        });
     final interactive = Semantics(
       selected: selected,
       child: GestureDetector(

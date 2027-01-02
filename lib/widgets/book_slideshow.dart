@@ -19,6 +19,7 @@ import 'book_characters.dart';
 import 'book_scene.dart';
 import 'book_text_view.dart';
 import 'heard_so_far.dart';
+import 'loading_ring.dart';
 
 /// What the slideshow shows, each one on or off.
 enum SlideshowPart { picture, characters, text }
@@ -346,12 +347,17 @@ class _Controls extends StatelessWidget {
         ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 6),
-          child: IconButton.filled(
-            iconSize: 32,
-            tooltip: player.playing ? l10n.actionPause : l10n.actionPlay,
-            onPressed: player.toggle,
-            icon: Icon(
-              player.playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+          child: LoadingRing(
+            loading: player.loading,
+            size: 42,
+            color: Theme.of(context).colorScheme.onPrimary,
+            child: IconButton.filled(
+              iconSize: 32,
+              tooltip: player.playing ? l10n.actionPause : l10n.actionPlay,
+              onPressed: player.toggle,
+              icon: Icon(
+                player.playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+              ),
             ),
           ),
         ),

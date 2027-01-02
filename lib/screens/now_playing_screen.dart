@@ -18,6 +18,7 @@ import '../widgets/book_slideshow.dart';
 import '../widgets/book_characters.dart';
 import '../widgets/book_resume.dart';
 import '../widgets/book_scene.dart';
+import '../widgets/loading_ring.dart';
 import '../widgets/track_artwork.dart';
 import 'lyrics_sheet.dart';
 import '../l10n/l10n.dart';
@@ -493,20 +494,25 @@ class _PlayButton extends StatelessWidget {
             ),
           ],
         ),
-        child: IconButton(
-          iconSize: 40,
+        child: LoadingRing(
+          loading: player.loading,
+          size: 62,
           color: Colors.white,
-          tooltip: player.playing
-              ? context.l10n.actionPause
-              : context.l10n.actionPlay,
-          onPressed: () => _tap(player.toggle),
-          icon: AnimatedSwitcher(
-            duration: const Duration(milliseconds: 180),
-            transitionBuilder: (child, animation) =>
-                ScaleTransition(scale: animation, child: child),
-            child: Icon(
-              player.playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
-              key: ValueKey(player.playing),
+          child: IconButton(
+            iconSize: 40,
+            color: Colors.white,
+            tooltip: player.playing
+                ? context.l10n.actionPause
+                : context.l10n.actionPlay,
+            onPressed: () => _tap(player.toggle),
+            icon: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 180),
+              transitionBuilder: (child, animation) =>
+                  ScaleTransition(scale: animation, child: child),
+              child: Icon(
+                player.playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                key: ValueKey(player.playing),
+              ),
             ),
           ),
         ),

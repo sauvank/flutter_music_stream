@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../../l10n/l10n.dart';
 import '../../models/music_track.dart';
 import '../../providers/player_provider.dart';
+import '../../widgets/loading_ring.dart';
 import '../../widgets/track_artwork.dart';
 import 'desktop_ambience.dart';
 import 'desktop_theme.dart';
@@ -133,7 +134,7 @@ class FavoritesCover extends StatelessWidget {
 }
 
 /// Whether the queue was started from [tracks], and whether it is running.
-({bool current, bool playing}) playbackOf(
+({bool current, bool playing, bool loading}) playbackOf(
   BuildContext context,
   List<MusicTrack> tracks,
 ) {
@@ -142,19 +143,25 @@ class FavoritesCover extends StatelessWidget {
 }
 
 /// Whether [track] is the current one, and whether it is running.
-({bool current, bool playing}) trackPlayback(
+({bool current, bool playing, bool loading}) trackPlayback(
   BuildContext context,
   MusicTrack track,
 ) =>
     _playback(context, (player) => player.current?.id == track.id);
 
-({bool current, bool playing}) _playback(
+({bool current, bool playing, bool loading}) _playback(
   BuildContext context,
   bool Function(PlayerProvider) test,
 ) =>
-    context.select<PlayerProvider, ({bool current, bool playing})>((player) {
+    context
+        .select<PlayerProvider, ({bool current, bool playing, bool loading})>(
+            (player) {
       final current = test(player);
-      return (current: current, playing: current && player.playing);
+      return (
+        current: current,
+        playing: current && player.playing,
+        loading: current && player.loading,
+      );
     });
 
 /// The round play button, the one filled accent of a page.
@@ -197,19 +204,12 @@ class PlayCircle extends StatelessWidget {
       iconSize: size * .58,
       icon: Icon(playing ? Icons.pause_rounded : Icons.play_arrow_rounded),
     );
-    if (!loading) return button;
-    return Stack(alignment: Alignment.center, children: [
-      button,
-      IgnorePointer(
-        child: SizedBox.square(
-          dimension: size - 4,
-          child: CircularProgressIndicator(
-            strokeWidth: 2.5,
-            color: foreground ?? colors.onAccent,
-          ),
-        ),
-      ),
-    ]);
+    return LoadingRing(
+      loading: loading,
+      size: size - 4,
+      color: foreground ?? colors.onAccent,
+      child: button,
+    );
   }
 }
 
@@ -309,6 +309,7 @@ class CoverCard extends StatelessWidget {
                           visible: hovered || state.playing,
                           child: PlayCircle(
                             playing: state.playing,
+                            loading: state.loading,
                             size: 44,
                             onPressed: state.current
                                 ? context.read<PlayerProvider>().toggle

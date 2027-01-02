@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:music_reader_app/models/music_playlist.dart';
@@ -277,6 +279,73 @@ void main() {
       player.dispose();
     });
 
+    for (final insists in [true, false]) {
+      test('a restored book shows that it loads, insisting: $insists',
+          () async {
+        final audio = _AnswersLate();
+        final player = PlayerProvider(
+          audioPlayer: audio,
+          fadeDuration: Duration.zero,
+          insistsOnPlaying: insists,
+          isAvailable: (_) async => true,
+        );
+        final track = _track('b', 'Brume');
+        await player.restoreQueue([track], track.id);
+        expect(player.loading, isFalse);
+
+        // The server has yet to answer: the button already says so.
+        final tap = player.toggle();
+        await pumpEventQueue();
+        expect(audio.isPlaying, isFalse);
+        expect(player.loading, isTrue);
+        expect(player.playing, isTrue);
+
+        audio.answer.complete();
+        await tap;
+        if (insists) {
+          audio.currentPosition += const Duration(seconds: 1);
+          await Future<void>.delayed(const Duration(milliseconds: 300));
+        }
+        expect(audio.isPlaying, isTrue);
+        expect(player.loading, isFalse);
+        player.dispose();
+      });
+    }
+
+    test('a second tap gives up waiting for the server', () async {
+      final audio = _AnswersLate();
+      final player = PlayerProvider(
+        audioPlayer: audio,
+        fadeDuration: Duration.zero,
+        isAvailable: (_) async => true,
+      );
+      final track = _track('b', 'Brume');
+      await player.restoreQueue([track], track.id);
+      final tap = player.toggle();
+      await pumpEventQueue();
+      await player.toggle();
+      expect(player.loading, isFalse);
+      audio.answer.complete();
+      await tap;
+      expect(audio.isPlaying, isFalse);
+      expect(player.playing, isFalse);
+      player.dispose();
+    });
+
+    test('a chosen track stops loading once the player has it', () async {
+      final audio = FakeAudioPlayer();
+      final player = PlayerProvider(
+        audioPlayer: audio,
+        fadeDuration: Duration.zero,
+        isAvailable: (_) async => true,
+      );
+      final track = _track('b', 'Brume');
+      await player.playTrack(track, [track]);
+      expect(audio.isPlaying, isTrue);
+      expect(player.loading, isFalse);
+      player.dispose();
+    });
+
     test('a book slow to open keeps its bookmark', () async {
       const bookmark = Duration(hours: 2, minutes: 31);
       final audio = _OpensSlowly();
@@ -364,6 +433,17 @@ void main() {
       player.dispose();
     });
   });
+}
+
+/// Holds every seek until the server has answered.
+class _AnswersLate extends FakeAudioPlayer {
+  final answer = Completer<void>();
+
+  @override
+  Future<void> seek(Duration? position, {int? index}) async {
+    await answer.future;
+    await super.seek(position, index: index);
+  }
 }
 
 class _OpensSlowly extends FakeAudioPlayer {

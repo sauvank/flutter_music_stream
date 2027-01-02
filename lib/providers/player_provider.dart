@@ -836,18 +836,19 @@ class PlayerProvider extends ChangeNotifier {
     _current = _queue[index];
     _resetListeningSession(_current, force: true);
     _announceTrack();
-    await _player.setAudioSources(
-      [
-        for (final track in _queue)
-          _audioSource(
-            track,
-            headers: Uri.parse(track.uri).isScheme('file') ? const {} : headers,
-          ),
-      ],
-      initialIndex: index,
-      initialPosition: _openingPosition(_queue[index]),
-    );
-    await _playWithFade();
+    final ready = await _start(() => _player.setAudioSources(
+          [
+            for (final track in _queue)
+              _audioSource(
+                track,
+                headers:
+                    Uri.parse(track.uri).isScheme('file') ? const {} : headers,
+              ),
+          ],
+          initialIndex: index,
+          initialPosition: _openingPosition(_queue[index]),
+        ));
+    if (ready) await _playWithFade();
   }
 
   Future<void> playAt(int index) async {
@@ -857,13 +858,15 @@ class PlayerProvider extends ChangeNotifier {
     if (wasPlaying && !await _fadeTo(0)) return;
     _wantedIndex = null;
     relay?.fetcher.release();
-    await _player.seek(Duration.zero, index: index);
+    Future<void> move() => _player.seek(Duration.zero, index: index);
+    final ready = wasPlaying || await _start(move);
+    if (wasPlaying) await move();
     _current = _queue[index];
     _announceTrack();
     notifyListeners();
     if (wasPlaying) {
       await _fadeTo(_volume);
-    } else {
+    } else if (ready) {
       await _playWithFade();
     }
   }
@@ -962,7 +965,12 @@ class PlayerProvider extends ChangeNotifier {
       );
       _noteComeback(track);
       _placed = true;
+      // The server may take seconds: the button answers at once.
+      final request = ++_playRequest;
+      _setStarting(true);
       if (!await _reach(track, _applyPendingRestore)) return;
+      // Paused, or another track chosen, while the server was answering.
+      if (request != _playRequest) return;
     }
     if (_player.playing) {
       if (await _fadeTo(0)) {
@@ -1092,7 +1100,26 @@ class PlayerProvider extends ChangeNotifier {
   void _play() {
     final request = ++_playRequest;
     unawaited(_player.play());
-    if (insistsOnPlaying) unawaited(_insist(request));
+    if (insistsOnPlaying) {
+      unawaited(_insist(request));
+    } else {
+      // From here the player itself tells whether it is loading.
+      _setStarting(false);
+    }
+  }
+
+  /// Runs [load] while showing that playback was asked for. False when it was
+  /// paused, or something else chosen, meanwhile.
+  Future<bool> _start(Future<void> Function() load) async {
+    final request = ++_playRequest;
+    _setStarting(true);
+    try {
+      await load();
+    } catch (_) {
+      if (request == _playRequest) _setStarting(false);
+      rethrow;
+    }
+    return request == _playRequest;
   }
 
   /// Repeats a play call until the position moves, or gives up after a time
@@ -1150,7 +1177,10 @@ class PlayerProvider extends ChangeNotifier {
 
   Future<void> _playWithFade() async {
     final track = _current;
-    if (track != null && !await _guardFormat(track)) return;
+    if (track != null && !await _guardFormat(track)) {
+      _setStarting(false);
+      return;
+    }
     _fadeOperation++;
     if (_fadeDuration == Duration.zero) {
       await _player.setVolume(_volume);
