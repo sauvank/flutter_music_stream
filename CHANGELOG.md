@@ -1,5 +1,9 @@
 # Historique
 
+## 2027-01-02 — Barre d’espace partout sur PC
+
+- Espace lance ou met en pause depuis toute l’app, y compris par-dessus les fiches, la carte, une image en grand ou une fenêtre de réglages. Seul un champ de texte en cours de saisie garde ses espaces.
+
 ## 2027-01-02 — Chargement visible sur le bouton lecture
 
 - Le bouton lecture réagit dès l’appui et s’entoure d’un anneau tant que le fichier ou le serveur n’a pas répondu : lecteur, mini-lecteur, mode Diapo, pages et listes du PC, dossiers de serveur. Un second appui annule l’attente.

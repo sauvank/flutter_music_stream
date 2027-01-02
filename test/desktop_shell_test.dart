@@ -23,12 +23,10 @@ void main() {
         matching: find.text(title),
       );
 
-  List<String> visibleOrder(WidgetTester tester, List<String> titles) =>
-      titles.toList()
-        ..sort((a, b) => tester
-            .getTopLeft(row(a))
-            .dy
-            .compareTo(tester.getTopLeft(row(b)).dy));
+  List<String> visibleOrder(WidgetTester tester, List<String> titles) => titles
+      .toList()
+    ..sort((a, b) =>
+        tester.getTopLeft(row(a)).dy.compareTo(tester.getTopLeft(row(b)).dy));
 
   testWidgets('an album opens from home and back returns to it',
       (tester) async {
@@ -133,8 +131,7 @@ void main() {
     expect(app.library.playlists.single.trackIds, ['z', 'b']);
   });
 
-  testWidgets('search ignores accents and leads to the artist',
-      (tester) async {
+  testWidgets('search ignores accents and leads to the artist', (tester) async {
     final app = await harness();
     await app.show(tester);
     await tester.enterText(find.byType(TextField), 'echo');
@@ -166,6 +163,47 @@ void main() {
     await tester.tapAt(const Offset(720, 880));
     await settle(tester);
     await tester.sendKeyEvent(LogicalKeyboardKey.space);
+    await settle(tester);
+    expect(app.player.playing, isTrue);
+  });
+
+  testWidgets('space also works above the pages and on a focused button',
+      (tester) async {
+    final app = await harness();
+    await app.player.playTrack(_tracks.first, _tracks);
+    await app.show(tester);
+    var pressed = 0;
+    final dialog = showDialog<void>(
+      context: tester.element(find.byType(Scaffold).first),
+      builder: (_) => AlertDialog(
+        content: const TextField(key: Key('note')),
+        actions: [
+          TextButton(
+            autofocus: true,
+            onPressed: () => pressed++,
+            child: const Text('Bouton'),
+          ),
+        ],
+      ),
+    );
+    await settle(tester);
+    await tester.sendKeyEvent(LogicalKeyboardKey.space);
+    await settle(tester);
+    expect(app.player.playing, isFalse);
+    expect(pressed, 0);
+
+    await tester.tap(find.byKey(const Key('note')));
+    await settle(tester);
+    expect(await tester.sendKeyEvent(LogicalKeyboardKey.space), isFalse);
+    expect(app.player.playing, isFalse);
+
+    // Held down, it counts once.
+    Navigator.of(tester.element(find.byKey(const Key('note')))).pop();
+    await dialog;
+    await settle(tester);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.space);
+    await tester.sendKeyRepeatEvent(LogicalKeyboardKey.space);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.space);
     await settle(tester);
     expect(app.player.playing, isTrue);
   });

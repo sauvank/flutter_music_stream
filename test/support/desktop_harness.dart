@@ -71,7 +71,8 @@ class DesktopHarness {
         ChangeNotifierProvider<ServerProvider>.value(value: _servers),
         ChangeNotifierProvider(create: (_) => ServerLibrary(library, _servers)),
       ],
-      child: MaterialApp(
+      child: SpaceToPlay(
+          child: MaterialApp(
         debugShowCheckedModeBanner: false,
         locale: const Locale('fr'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -90,7 +91,7 @@ class DesktopHarness {
           child: child!,
         ),
         home: DesktopShell(navigator: navigator),
-      ),
+      )),
     ));
     await tester.pumpAndSettle();
     await settle(tester);

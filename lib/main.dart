@@ -21,6 +21,7 @@ import 'providers/player_provider.dart';
 import 'providers/server_library.dart';
 import 'providers/server_provider.dart';
 import 'providers/sync_provider.dart';
+import 'screens/desktop/desktop_shell.dart';
 import 'screens/home_screen.dart';
 import 'services/appearance_settings_service.dart';
 import 'services/audio_access.dart';
@@ -297,26 +298,29 @@ class MusicStreamApp extends StatelessWidget {
           ),
         ],
         child: Builder(
-          builder: (context) => MaterialApp(
-            title: 'MusicStream',
-            debugShowCheckedModeBanner: false,
-            themeMode: context.select<AppearanceProvider, ThemeMode>(
-              (appearance) => appearance.themeMode,
-            ),
-            locale: context.select<AppearanceProvider, Locale?>(
-              (appearance) => appearance.locale,
-            ),
-            localizationsDelegates: const [
-              AppLocalizations.delegate,
-              GlobalMaterialLocalizations.delegate,
-              GlobalWidgetsLocalizations.delegate,
-              GlobalCupertinoLocalizations.delegate,
-            ],
-            supportedLocales: AppLocalizations.supportedLocales,
-            theme: _theme(Brightness.light),
-            darkTheme: _theme(Brightness.dark),
-            home: const HomeScreen(),
-          ),
+          builder: (context) => SpaceToPlay(
+              enabled:
+                  Platform.isWindows || Platform.isLinux || Platform.isMacOS,
+              child: MaterialApp(
+                title: 'MusicStream',
+                debugShowCheckedModeBanner: false,
+                themeMode: context.select<AppearanceProvider, ThemeMode>(
+                  (appearance) => appearance.themeMode,
+                ),
+                locale: context.select<AppearanceProvider, Locale?>(
+                  (appearance) => appearance.locale,
+                ),
+                localizationsDelegates: const [
+                  AppLocalizations.delegate,
+                  GlobalMaterialLocalizations.delegate,
+                  GlobalWidgetsLocalizations.delegate,
+                  GlobalCupertinoLocalizations.delegate,
+                ],
+                supportedLocales: AppLocalizations.supportedLocales,
+                theme: _theme(Brightness.light),
+                darkTheme: _theme(Brightness.dark),
+                home: const HomeScreen(),
+              )),
         ),
       );
 

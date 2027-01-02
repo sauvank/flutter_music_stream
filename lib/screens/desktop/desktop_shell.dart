@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -345,7 +347,58 @@ class _SearchFieldState extends State<_SearchField> {
   }
 }
 
-/// Keyboard control of a desktop window: space plays or pauses, the arrows
+/// Plays or pauses with the space bar wherever the listener is: pages, sheets,
+/// dialogs, full-screen pictures. Wraps the whole app, since these open above
+/// any page. Only a text field being typed in keeps its spaces.
+class SpaceToPlay extends StatefulWidget {
+  const SpaceToPlay({super.key, this.enabled = true, required this.child});
+
+  /// Off on phones, where a keyboard is rather an accessibility device.
+  final bool enabled;
+  final Widget child;
+
+  @override
+  State<SpaceToPlay> createState() => _SpaceToPlayState();
+}
+
+class _SpaceToPlayState extends State<SpaceToPlay> {
+  @override
+  void initState() {
+    super.initState();
+    // Before the focused button, which space would press instead.
+    FocusManager.instance.addEarlyKeyEventHandler(_onKey);
+  }
+
+  @override
+  void dispose() {
+    FocusManager.instance.removeEarlyKeyEventHandler(_onKey);
+    super.dispose();
+  }
+
+  KeyEventResult _onKey(KeyEvent event) {
+    final keys = HardwareKeyboard.instance;
+    if (!widget.enabled ||
+        event is KeyUpEvent ||
+        event.logicalKey != LogicalKeyboardKey.space ||
+        keys.isShiftPressed ||
+        keys.isControlPressed ||
+        keys.isAltPressed ||
+        keys.isMetaPressed ||
+        DesktopShortcuts._typing()) {
+      return KeyEventResult.ignored;
+    }
+    final player = context.read<PlayerProvider>();
+    if (player.current == null) return KeyEventResult.ignored;
+    // Holding the key down must not flicker between play and pause.
+    if (event is! KeyRepeatEvent) unawaited(player.toggle());
+    return KeyEventResult.handled;
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
+
+/// Keyboard control of a desktop window, besides [SpaceToPlay]: the arrows
 /// seek by 10 seconds, Ctrl+arrows change track. With the desktop shell,
 /// Ctrl+K or Ctrl+F searches and Alt+arrows move through the pages.
 class DesktopShortcuts extends StatelessWidget {
@@ -396,9 +449,6 @@ class DesktopShortcuts extends StatelessWidget {
       } else if (control) {
         if (left) action = player.previous;
         if (right) action = player.next;
-      } else if (key == LogicalKeyboardKey.space && !keys.isShiftPressed) {
-        // Holding the key down must not flicker between play and pause.
-        action = event is KeyRepeatEvent ? () {} : player.toggle;
       } else if (left || right) {
         final target = player.position + Duration(seconds: left ? -10 : 10);
         action =
