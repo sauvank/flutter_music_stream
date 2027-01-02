@@ -1,5 +1,9 @@
 # Historique
 
+## 2027-01-02 — Livres audio : portrait après une révélation
+
+- Quand le livre révèle qui se cache sous un nom, la fiche de ce nom prend le portrait du personnage, pas avant (champ `sameAs` d’un état du guide).
+
 ## 2027-01-02 — Livres audio : tous les présents
 
 - Sous l’illustration s’affichent tous les personnages présents à ce moment de l’histoire, même silencieux ou absents du dessin, et ils disparaissent quand ils s’en vont (liste `casts` du guide : `[début, [personnages]]`, `null` si on ne sait pas).

@@ -309,6 +309,38 @@ void main() {
     ]);
   });
 
+  test('a mystery character gets the portrait of who they are, once revealed',
+      () {
+    final guide = BookGuide.parse(jsonEncode({
+      'version': 1,
+      'characters': [
+        {
+          'id': 'mask',
+          'states': [
+            {'fromMs': 0, 'name': 'Mask', 'text': '?'},
+            {'fromMs': 9000, 'name': 'Mask', 'text': 'Ana', 'sameAs': 'ana'},
+          ],
+        },
+        {
+          'id': 'ana',
+          'avatar': 'AAAA',
+          'image': 'ana.jpg',
+          'states': [
+            {'fromMs': 0, 'name': 'Ana', 'text': 'Ana'},
+          ],
+        },
+      ],
+    }));
+    GuideCharacter mask(int ms) => guide
+        .at(ms)
+        .characters
+        .singleWhere((known) => known.character.id == 'mask')
+        .character;
+    expect((mask(8999).image, mask(8999).avatar), (null, null));
+    expect(mask(9000).image, 'ana.jpg');
+    expect(mask(9000).avatar, isNotNull);
+  });
+
   testWidgets('shows who is in the scene, known characters only',
       (tester) async {
     await show(

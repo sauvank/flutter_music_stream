@@ -135,7 +135,7 @@ class BookGuide {
     final known = [
       for (final character in characters)
         if (character.at(positionMs) case final state?)
-          (character: character, state: state),
+          (character: _portrayed(character, state), state: state),
     ]..sort((a, b) => b.state.fromMs.compareTo(a.state.fromMs));
     return BookGuideView(
       story: past,
@@ -155,6 +155,24 @@ class BookGuide {
         ..sort((a, b) =>
             b.note.states.first.fromMs.compareTo(a.note.states.first.fromMs)),
     );
+  }
+
+  /// Once [state] says who [character] really is, they show that portrait.
+  GuideCharacter _portrayed(
+    GuideCharacter character,
+    GuideCharacterState state,
+  ) {
+    final real =
+        characters.where((other) => other.id == state.sameAs).firstOrNull;
+    return real == null
+        ? character
+        : GuideCharacter(
+            id: character.id,
+            states: character.states,
+            names: character.names,
+            avatar: real.avatar,
+            image: real.image,
+          );
   }
 
   static List<({T note, GuideRecap state})> _known<T extends GuideNote>(
@@ -392,6 +410,7 @@ class GuideCharacterState {
     required this.name,
     required this.text,
     this.role = '',
+    this.sameAs,
   });
 
   factory GuideCharacterState.fromJson(Map<String, Object?> json) =>
@@ -400,10 +419,14 @@ class GuideCharacterState {
         name: json['name']! as String,
         role: json['role'] as String? ?? '',
         text: json['text']! as String,
+        sameAs: json['sameAs'] as String?,
       );
 
   final int fromMs;
   final String name;
   final String role;
   final String text;
+
+  /// Id of the character they turn out to be, from this state on.
+  final String? sameAs;
 }
