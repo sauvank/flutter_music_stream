@@ -3326,6 +3326,12 @@ abstract class AppLocalizations {
   /// **'Personnages'**
   String get guideCharacters;
 
+  /// No description provided for @guideDead.
+  ///
+  /// In fr, this message translates to:
+  /// **'Mort'**
+  String get guideDead;
+
   /// No description provided for @guideScenes.
   ///
   /// In fr, this message translates to:

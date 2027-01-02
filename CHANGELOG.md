@@ -1,5 +1,9 @@
 # Historique
 
+## 2027-01-02 — Livres audio : personnages morts
+
+- Un personnage mort porte une petite croix † sur son portrait (liste, fiche, visages sous l’illustration), seulement une fois sa mort entendue (champ `dead` d’un état du guide).
+
 ## 2027-01-02 — Livres audio : portrait après une révélation
 
 - Quand le livre révèle qui se cache sous un nom, la fiche de ce nom prend le portrait du personnage, pas avant (champ `sameAs` d’un état du guide).

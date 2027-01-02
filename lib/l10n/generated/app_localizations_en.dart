@@ -2048,6 +2048,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get guideCharacters => 'Characters';
 
   @override
+  String get guideDead => 'Dead';
+
+  @override
   String get guideScenes => 'Scenes';
 
   @override

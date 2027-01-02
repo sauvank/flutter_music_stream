@@ -44,6 +44,7 @@ class BookCharactersGrid extends StatelessWidget {
                 children: [
                   _Avatar(known: known),
                   _Caption(state: known.state, compact: true),
+                  if (known.state.dead) const _DeadMark(size: 30, inset: 8),
                   Material(
                     type: MaterialType.transparency,
                     child: InkWell(
@@ -224,11 +225,12 @@ class _Face extends StatelessWidget {
                       width: 2.5,
                     ),
                   ),
-                  child: ClipOval(
-                    child: SizedBox.square(
-                      dimension: 48,
-                      child: _Avatar(known: known, initialSize: 22),
-                    ),
+                  child: SizedBox.square(
+                    dimension: 48,
+                    child: Stack(fit: StackFit.expand, children: [
+                      ClipOval(child: _Avatar(known: known, initialSize: 22)),
+                      if (known.state.dead) const _DeadMark(size: 19, inset: 0),
+                    ]),
                   ),
                 ),
               ),
@@ -403,6 +405,7 @@ class _Card extends StatelessWidget {
                         : BookSceneImage(
                             track: track, image: image, placeholder: avatar),
                     _Caption(state: known.state),
+                    if (known.state.dead) const _DeadMark(size: 46, inset: 16),
                   ],
                 ),
               ),
@@ -468,6 +471,40 @@ class _Caption extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The dagger that marks the dead, in the top corner of their portrait.
+class _DeadMark extends StatelessWidget {
+  const _DeadMark({required this.size, required this.inset});
+  final double size;
+  final double inset;
+
+  @override
+  Widget build(BuildContext context) => Align(
+        alignment: Alignment.topRight,
+        child: Container(
+          width: size,
+          height: size,
+          margin: EdgeInsets.all(inset),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: Colors.black87,
+            border: Border.all(color: Colors.white70, width: size / 24),
+          ),
+          child: Text(
+            '†',
+            semanticsLabel: context.l10n.guideDead,
+            textScaler: TextScaler.noScaling,
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: size * .68,
+              height: 1,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+      );
 }
 
 /// The small portrait held by the guide itself, or an initial without one.

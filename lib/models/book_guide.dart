@@ -411,6 +411,7 @@ class GuideCharacterState {
     required this.text,
     this.role = '',
     this.sameAs,
+    this.dead = false,
   });
 
   factory GuideCharacterState.fromJson(Map<String, Object?> json) =>
@@ -420,6 +421,7 @@ class GuideCharacterState {
         role: json['role'] as String? ?? '',
         text: json['text']! as String,
         sameAs: json['sameAs'] as String?,
+        dead: json['dead'] == true,
       );
 
   final int fromMs;
@@ -429,4 +431,7 @@ class GuideCharacterState {
 
   /// Id of the character they turn out to be, from this state on.
   final String? sameAs;
+
+  /// Whether the book has told their death.
+  final bool dead;
 }

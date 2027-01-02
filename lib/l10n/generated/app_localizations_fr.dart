@@ -2092,6 +2092,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get guideCharacters => 'Personnages';
 
   @override
+  String get guideDead => 'Mort';
+
+  @override
   String get guideScenes => 'Scènes';
 
   @override

@@ -41,6 +41,8 @@ void main() {
           'names': {id: 0, if (id == 'Bob') 'Bob Lee': 0},
           'states': [
             {'fromMs': ms, 'name': id, 'text': 'About $id'},
+            if (id == 'Bob')
+              {'fromMs': 700000, 'name': id, 'text': 'Gone', 'dead': true},
           ],
         },
     ],
@@ -396,6 +398,26 @@ void main() {
     expect(guide.talkingAt(4500), ['ana', 'bob']);
     expect(guide.talkingAt(5500), isEmpty);
     expect(guide.talkingAt(6500), ['bob']);
+  });
+
+  testWidgets('marks the dead once their death is told', (tester) async {
+    await show(
+      tester,
+      Builder(
+          builder: (context) =>
+              BookSceneFaces(track: context.watch<PlayerProvider>().current!)),
+    );
+    audio.emitPosition(const Duration(seconds: 699));
+    await tester.pumpAndSettle();
+    expect(find.text('Bob'), findsOneWidget);
+    expect(find.text('†'), findsNothing);
+    audio.emitPosition(const Duration(seconds: 701));
+    await tester.pumpAndSettle();
+    expect(find.text('†'), findsOneWidget);
+    await tester.tap(find.text('Bob'));
+    await tester.pumpAndSettle();
+    expect(find.text('Gone'), findsOneWidget);
+    expect(find.text('†'), findsOneWidget);
   });
 
   testWidgets('lights up the face of the one who speaks', (tester) async {
