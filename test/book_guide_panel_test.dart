@@ -61,6 +61,10 @@ void main() {
       ],
     },
     'text': 'text.json',
+    'voices': [
+      [40000, 42000, 'Bob'],
+      [42000, 44000, 'Ana'],
+    ],
   }));
   final text = BookText([
     for (var i = 0; i < 100; i++)
@@ -310,6 +314,42 @@ void main() {
     await tester.tap(find.text('Bob'));
     await tester.pumpAndSettle();
     expect(find.text('About Bob'), findsOneWidget);
+  });
+
+  test('tells who speaks, and no one between two voices', () {
+    final guide = BookGuide.parse(jsonEncode({
+      'version': 1,
+      'voices': [
+        [3000, 4000, 'bob'],
+        [1000, 2000, 'ana'],
+        ['broken'],
+      ],
+    }));
+    expect(
+      [0, 1000, 1999, 2000, 3500, 4000].map(guide.speakerAt),
+      [null, 'ana', 'ana', null, 'bob', null],
+    );
+  });
+
+  testWidgets('lights up the face of the one who speaks', (tester) async {
+    await show(
+      tester,
+      Builder(
+          builder: (context) =>
+              BookSceneFaces(track: context.watch<PlayerProvider>().current!)),
+    );
+    bool lit() => tester
+        .widgetList<Semantics>(find.ancestor(
+            of: find.text('Bob'), matching: find.byType(Semantics)))
+        .any((item) => item.properties.selected ?? false);
+    expect(lit(), isFalse);
+    audio.emitPosition(const Duration(seconds: 41));
+    await tester.pumpAndSettle();
+    expect(lit(), isTrue);
+    // Someone who is not in the scene speaks: nobody is pointed at.
+    audio.emitPosition(const Duration(seconds: 43));
+    await tester.pumpAndSettle();
+    expect(lit(), isFalse);
   });
 
   testWidgets('bookmarks a moment with a note, and goes back to it',

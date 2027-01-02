@@ -1,5 +1,9 @@
 # Historique
 
+## 2027-01-02 — Livres audio : qui parle
+
+- Sous l’illustration (lecteur, mode Diapo, panneau du PC), le visage du personnage qui parle s’agrandit et s’entoure de lumière, les autres s’estompent. Pendant la narration, tous restent normaux. Il faut un guide qui contient la liste `voices` (`[début, fin, personnage]`, en millisecondes).
+
 ## 2027-01-02 — Barre d’espace partout sur PC
 
 - Espace lance ou met en pause depuis toute l’app, y compris par-dessus les fiches, la carte, une image en grand ou une fenêtre de réglages. Seul un champ de texte en cours de saisie garde ses espaces.

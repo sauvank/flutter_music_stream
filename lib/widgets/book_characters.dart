@@ -6,6 +6,7 @@ import '../l10n/l10n.dart';
 import '../models/book_guide.dart';
 import '../models/music_track.dart';
 import '../providers/book_guide_provider.dart';
+import '../providers/player_provider.dart';
 import 'book_scene.dart';
 import 'heard_so_far.dart';
 
@@ -74,43 +75,160 @@ class BookSceneFaces extends StatelessWidget {
         if (present.isEmpty) return const SizedBox.shrink();
         return Padding(
           padding: const EdgeInsets.only(top: 14),
-          child: Wrap(
-            alignment: WrapAlignment.center,
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              for (final (index, known) in present.indexed)
-                InkWell(
-                  borderRadius: BorderRadius.circular(12),
-                  onTap: () =>
-                      showBookCharacters(context, track, present, index),
-                  child: SizedBox(
-                    width: 72,
-                    child: Column(children: [
-                      ClipOval(
-                        child: SizedBox.square(
-                          dimension: 48,
-                          child: _Avatar(known: known, initialSize: 22),
-                        ),
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        known.state.name,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: TextAlign.center,
-                        style: Theme.of(context)
-                            .textTheme
-                            .labelSmall
-                            ?.copyWith(height: 1.15),
-                      ),
-                    ]),
+          child: _Speaker(
+            guide: guide,
+            among: {for (final known in present) known.character.id},
+            builder: (speaker) => Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final (index, known) in present.indexed)
+                  _Face(
+                    known: known,
+                    speaking:
+                        speaker == null ? null : speaker == known.character.id,
+                    onTap: () =>
+                        showBookCharacters(context, track, present, index),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
         );
       },
+    );
+  }
+}
+
+/// Rebuilds when the voice passes to another character of [among], not on
+/// every tick. Null while none of them speaks.
+class _Speaker extends StatefulWidget {
+  const _Speaker({
+    required this.guide,
+    required this.among,
+    required this.builder,
+  });
+  final BookGuide guide;
+  final Set<String> among;
+  final Widget Function(String? speaker) builder;
+
+  @override
+  State<_Speaker> createState() => _SpeakerState();
+}
+
+class _SpeakerState extends State<_Speaker> {
+  late final _position = context.read<PlayerProvider>().positionListenable;
+  String? _speaker;
+
+  String? get _now {
+    final id = widget.guide.speakerAt(_position.value.inMilliseconds);
+    return widget.among.contains(id) ? id : null;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _speaker = _now;
+    _position.addListener(_move);
+  }
+
+  @override
+  void didUpdateWidget(_Speaker old) {
+    super.didUpdateWidget(old);
+    _speaker = _now;
+  }
+
+  @override
+  void dispose() {
+    _position.removeListener(_move);
+    super.dispose();
+  }
+
+  void _move() {
+    final now = _now;
+    if (now != _speaker) setState(() => _speaker = now);
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(_speaker);
+}
+
+/// A face and its name. [speaking] lights it up, or dims it while another one
+/// speaks; null leaves it as it is. Nothing around it moves.
+class _Face extends StatelessWidget {
+  const _Face({
+    required this.known,
+    required this.speaking,
+    required this.onTap,
+  });
+  final KnownCharacter known;
+  final bool? speaking;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final accent = theme.colorScheme.primary;
+    final lit = speaking ?? false;
+    final duration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 220);
+    return Semantics(
+      selected: lit,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: AnimatedOpacity(
+          duration: duration,
+          opacity: speaking == false ? 0.55 : 1,
+          child: SizedBox(
+            width: 72,
+            child: Column(children: [
+              AnimatedScale(
+                duration: duration,
+                scale: lit ? 1.12 : 1,
+                child: AnimatedContainer(
+                  duration: duration,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    boxShadow: [
+                      BoxShadow(
+                        color: accent.withValues(alpha: lit ? 0.7 : 0),
+                        blurRadius: 14,
+                        spreadRadius: 1,
+                      ),
+                    ],
+                  ),
+                  foregroundDecoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: accent.withValues(alpha: lit ? 1 : 0),
+                      width: 2.5,
+                    ),
+                  ),
+                  child: ClipOval(
+                    child: SizedBox.square(
+                      dimension: 48,
+                      child: _Avatar(known: known, initialSize: 22),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                known.state.name,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  height: 1.15,
+                  color: lit ? accent : null,
+                ),
+              ),
+            ]),
+          ),
+        ),
+      ),
     );
   }
 }

@@ -12,6 +12,7 @@ class BookGuide {
     this.words = const [],
     this.map,
     this.text,
+    this.voices = const [],
   });
 
   /// Reads the file prepared for a book; entries are put in listening order.
@@ -36,6 +37,11 @@ class BookGuide {
         _ => null,
       },
       text: json['text'] as String?,
+      voices: [
+        for (final item in json['voices'] as List<Object?>? ?? const [])
+          if (item case [final num from, final num to, final String who])
+            (fromMs: from.toInt(), toMs: to.toInt(), who: who),
+      ]..sort((a, b) => a.fromMs.compareTo(b.fromMs)),
     );
   }
 
@@ -58,6 +64,26 @@ class BookGuide {
 
   /// File of the words read aloud, in the same folder as the pictures.
   final String? text;
+
+  /// When each character speaks aloud, by id; never two at once.
+  final List<({int fromMs, int toMs, String who})> voices;
+
+  /// Id of the character speaking at [positionMs]; null while the narrator
+  /// tells the story, or when the guide does not know.
+  String? speakerAt(int positionMs) {
+    var (low, high) = (0, voices.length);
+    while (low < high) {
+      final middle = (low + high) ~/ 2;
+      if (voices[middle].fromMs <= positionMs) {
+        low = middle + 1;
+      } else {
+        high = middle;
+      }
+    }
+    if (low == 0) return null;
+    final voice = voices[low - 1];
+    return positionMs < voice.toMs ? voice.who : null;
+  }
 
   /// Everything known at [positionMs], and nothing that comes later.
   BookGuideView at(int positionMs) {
