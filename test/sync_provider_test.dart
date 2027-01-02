@@ -295,6 +295,25 @@ void main() {
     expect(device.sync.busy, isFalse);
   });
 
+  test('a computer keeps its key while the saved session is being read',
+      () async {
+    final device = await _Device.create(_MemoryRemote());
+    await device.sync.enable('correct horse battery');
+
+    device.account.switchTo(null);
+    await pumpEventQueue();
+    expect(device.sync.enabled, isFalse);
+    device.account.switchTo(const SyncUser(uid: 'me'));
+    await pumpEventQueue();
+    expect(device.sync.enabled, isTrue);
+    await device.sync.syncNow();
+
+    // Someone else's session still must not use it.
+    device.account.switchTo(const SyncUser(uid: 'someone'));
+    await pumpEventQueue();
+    expect(device.sync.settings, isNull);
+  });
+
   test('signing out or switching account forgets the key', () async {
     final device = await _Device.create(_MemoryRemote());
     await device.sync.enable('correct horse battery');

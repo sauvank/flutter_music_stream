@@ -78,8 +78,10 @@ class SyncProvider extends ChangeNotifier {
     settings = await _service.loadSettings();
     history = await _service.loadHistory();
     _accountChanges = _account.changes.listen((user) async {
-      // Another account, or none: this device's key belongs to the old one.
-      if (settings != null && settings!.uid != user?.uid) {
+      // Another account: this device's key belongs to the old one. No account
+      // is not a sign-out: on computers Firebase says so at every launch,
+      // before it has read the saved session. [signOut] forgets the key.
+      if (user != null && settings != null && settings!.uid != user.uid) {
         await _service.clear();
         settings = null;
         history = const [];
@@ -87,6 +89,8 @@ class SyncProvider extends ChangeNotifier {
         _hasPreparedRemote = false;
       }
       notifyListeners();
+      // Automatic sync could not start before the session was back.
+      if (_autoStarted) _scheduleAuto();
     });
     notifyListeners();
   }

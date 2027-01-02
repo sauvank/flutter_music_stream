@@ -1,5 +1,9 @@
 # Historique
 
+## 2027-01-02 — Phrase secrète gardée sur PC
+
+- Sur Windows, la phrase secrète de synchronisation était redemandée à chaque lancement : Firebase annonce « aucun compte » avant d’avoir relu la session, et l’app effaçait alors la clé. Elle n’est plus oubliée qu’à la déconnexion ou pour un autre compte.
+
 ## 2027-01-02 — Guide d’un livre retrouvé par empreinte
 
 - Sur le téléphone, un livre téléchargé depuis un ancien emplacement ne trouvait pas son guide (ni fiches, ni images, ni Diapo). Il est maintenant reconnu par l’empreinte SHA-256 du fichier, grâce à la liste `guides.json` du serveur ; l’adresse d’origine ne sert plus qu’en secours.
